@@ -17,3 +17,5 @@ __pycache__/
 /tools/fgtest/dxgi.dll
 /tools/fgtest/Disgaea5-Reforged.ini
 /tools/fgtest/Disgaea5-Reforged/
+# Release zips made by tools/release/package.ps1
+/dist/

@@ -164,7 +164,13 @@ per 600 ticks) although every draw has its own constants; those are the game's o
 guesses), not missing uploads. Left on, as in the build the user confirmed.
 
 Not looked at: about two thirds of all draws have a bound constant buffer that no deferred list writes (the watch's
-"no list uploads" count); nothing wrong has been seen from it. Battle maps not yet checked.
+"no list uploads" count); nothing wrong has been seen from it.
+
+**Battle map (2026-12-17 22:43 to 22:54, build 74E3B081), with `StaleTransforms` switched off** (22:45:43 to 22:53:53;
+only the two engine patches): 0 draws without their constants in 13 million, 120 FPS switched off and on with F9
+throughout. The user: "No flicker". So the engine patches alone carry the fix on a battle map too; the per-draw repair
+is not needed there. It stays on by default (as in the hub session the user confirmed); the hub has not been checked
+with it off.
 
 ## The race behind both: `[Fixes] WaitForTransforms=1` (2026-12-17 17:25, not yet tried in the game)
 
