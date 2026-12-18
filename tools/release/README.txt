@@ -14,7 +14,7 @@ Install
 2. Run Disgaea5-Reforged-Setup.exe. If the game isn't found, click Browse and select disgaea5.exe.
 3. Choose 60 or 120 FPS and click Install.
 
-Press F9 in game to switch between 60 and 120 FPS.
+Press F9 in game to swap between 60 FPS and 120 FPS.
 
 
 Uninstall

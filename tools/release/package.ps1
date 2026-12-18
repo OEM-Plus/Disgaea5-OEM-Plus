@@ -41,6 +41,9 @@ if ($LASTEXITCODE) { throw "The setup did not build" }
 $name = "Disgaea5-Reforged-$version"
 $stage = Join-Path $repo "dist\$name"
 $zip = Join-Path $repo "dist\$name.zip"
+# (a setup window opened from the folder keeps its exe locked: the folder would be left half deleted)
+$open = @(Get-Process 'Disgaea5-Reforged-Setup' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$stage\*" })
+if ($open.Count) { throw "The setup is open from $stage. Close it, then run this again." }
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 if (Test-Path $zip) { Remove-Item $zip -Force }
 New-Item -ItemType Directory "$stage\mod" -Force | Out-Null

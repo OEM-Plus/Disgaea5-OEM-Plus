@@ -380,7 +380,7 @@ class MainForm : Form {
         displayNote = Wrap("", CW, SystemColors.GrayText);
         displayNote.Margin = new Padding(0, S(8), 0, 0);
         ft.Controls.Add(displayNote);
-        ft.Controls.Add(Wrap("Press F9 in game to switch.", CW, SystemColors.GrayText));
+        ft.Controls.Add(Wrap("Press F9 in game to swap between 60 FPS and 120 FPS.", CW, SystemColors.GrayText));
         r60.CheckedChanged += delegate { UpdateButtons(); };
         r120.CheckedChanged += delegate { UpdateButtons(); };
 
