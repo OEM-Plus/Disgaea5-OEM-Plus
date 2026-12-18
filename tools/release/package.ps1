@@ -1,7 +1,7 @@
 # Makes the release zip for players: dist\Disgaea5-Reforged-<version>.zip, one folder holding
 #   Disgaea5-Reforged-Setup.exe   the front end (finds the game, 60 or 120 FPS, install / update / uninstall)
 #   mod\dxgi.dll                  the mod
-#   README.txt                    from tools\release\README.txt, with the version, the commit and the DLL's SHA256
+#   README.txt                    from tools\release\README.txt, with the version
 #   THIRD-PARTY-NOTICES.txt       MinHook's and Dear ImGui's licences (both are in the DLL)
 # The version is the project's (CMakeLists.txt). It prints the SHA256 of the DLL and of the zip, to publish with it.
 #   tools\release\package.ps1 [-SkipDllBuild]
@@ -51,7 +51,7 @@ function Write-Text($path, $text) {   # CRLF, ASCII (Notepad on any Windows)
     [IO.File]::WriteAllText($path, ($text -replace "`r`n", "`n" -replace "`n", "`r`n"), [Text.Encoding]::ASCII)
 }
 $dllHash = (Get-FileHash $dll -Algorithm SHA256).Hash
-$readme = (Get-Content tools\release\README.txt -Raw).Replace('{VERSION}', $version).Replace('{COMMIT}', $commit).Replace('{DLL_SHA256}', $dllHash)
+$readme = (Get-Content tools\release\README.txt -Raw).Replace('{VERSION}', $version)
 Write-Text "$stage\README.txt" $readme
 $notices = "Disgaea 5 Reforged uses the following libraries. Their licences require these notices.`n`n" +
            "=== MinHook (https://github.com/TsudaKageyu/minhook) ===`n`n" + (Get-Content external\minhook\LICENSE.txt -Raw).TrimStart([char]0xFEFF) + "`n`n" +

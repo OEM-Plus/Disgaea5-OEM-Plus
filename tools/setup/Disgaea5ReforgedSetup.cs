@@ -75,6 +75,7 @@ static class Native {
 }
 
 static class Displays {
+    public const int Min120 = 119;   // whole Hz as Windows reports it: 119 is 119.88 Hz, the least the mod makes 120 FPS on
     public static int Primary() {
         if (Program.FakeRefresh > 0) return Program.FakeRefresh;
         try { return Native.Refresh(Screen.PrimaryScreen.DeviceName); } catch { return 0; }
@@ -180,23 +181,21 @@ static class Mod {
     // The settings file a player gets (when the game folder has none): 60 or 120 FPS, F9 to switch, and none of the
     // developer keys the mod's own default file binds.
     const string PlayerIni =
-        "; Disgaea5-Reforged settings, written by Disgaea5-Reforged-Setup.exe. Run the setup again to switch between 60\n" +
-        "; and 120 FPS, or edit this file by hand: the mod reads changes while the game runs.\n" +
+        "; Disgaea 5 Reforged settings\n" +
         "\n" +
         "[Mod]\n" +
-        "; 0 = the game runs unmodified from its next start\n" +
+        "; 0 = off (from the next launch)\n" +
         "Enable=1\n" +
         "\n" +
         "[FrameGen]\n" +
-        "; 1 = 120 FPS: a real in-between frame for every game tick (needs a display at 100 Hz or more; the game keeps its\n" +
-        "; own speed). 0 = the game's own 60 FPS.\n" +
+        "; 1 = 120 FPS, 0 = 60 FPS\n" +
         "Enable=1\n" +
         "\n" +
         "[Hotkeys]\n" +
-        "; Key names: F1-F24, A-Z, 0-9, Num0-Num9, Home, End, Insert, PageUp, ... with optional Ctrl+ / Alt+ / Shift+; None = no key\n" +
-        "; Switches between 60 and 120 FPS while playing\n" +
+        "; F1-F24, A-Z, 0-9, Num0-Num9, Home, End, Insert, PageUp..., optionally with Ctrl+, Alt+ or Shift+. None = no key.\n" +
+        "; Switch between 60 and 120 FPS\n" +
         "FrameGen=F9\n" +
-        "; Developer tools: no key\n" +
+        "; Developer tools\n" +
         "FrameTrace=None\n" +
         "DeveloperOverlay=None\n" +
         "FrameGenDump=None\n" +
@@ -239,13 +238,13 @@ static class Mod {
         string dll = Path.Combine(game, Dll), aside = Path.Combine(game, Aside), fresh = dll + ".new";
         if (File.Exists(dll) && !IsOurs(dll)) {
             if (!setAsideForeign) throw new ForeignDllException();
-            if (File.Exists(aside)) throw new IOException("The game folder already holds " + Aside + " from an earlier install; move it or the other dxgi.dll away first.");
+            if (File.Exists(aside)) throw new IOException(Aside + " already exists in the game folder. Move it out and try again.");
             File.Move(dll, aside);
         }
         File.Copy(Payload, fresh, true);
         if (Hash(fresh) != Hash(Payload)) {
             File.Delete(fresh);
-            throw new IOException("The copy of dxgi.dll in the game folder did not come out the same as the one in this download. Nothing was changed.");
+            throw new IOException("The copied dxgi.dll didn't match the original. Nothing was changed.");
         }
         if (File.Exists(dll)) File.Delete(dll);
         File.Move(fresh, dll);
@@ -361,8 +360,7 @@ class MainForm : Form {
                                           Padding = new Padding(S(16), S(12), S(16), S(10)) };
         root.Controls.Add(new Label { Text = "Disgaea 5 Reforged", AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
                                       Margin = new Padding(0, 0, 0, S(2)) });
-        root.Controls.Add(Wrap("Fixes the game's own flicker while the camera moves (holographic screens cutting apart, glasses " +
-                               "changing colour, floors and railings flickering) and adds an optional 120 FPS mode.", W, SystemColors.GrayText));
+        root.Controls.Add(Wrap("Fixes the base game's frame pacing and graphical glitches, and adds a 120 FPS mode.", W, SystemColors.GrayText));
 
         var gt = Group(root, "Game Folder", W);
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
@@ -377,14 +375,12 @@ class MainForm : Form {
         r60 = Radio("60 FPS");
         r120 = Radio("120 FPS");
         ft.Controls.Add(r60);
-        ft.Controls.Add(Indent(Wrap("The game's own frame rate, with the flicker fixes and steadier frame pacing.", CW - S(18), SystemColors.GrayText)));
         ft.Controls.Add(r120);
-        ft.Controls.Add(Indent(Wrap("Twice the frames: a real in-between frame is rendered for every game tick, while the game keeps " +
-                                    "its own speed. Needs a display running at 100 Hz or more.", CW - S(18), SystemColors.GrayText)));
+        ft.Controls.Add(Indent(Wrap("Needs a 120 Hz display or higher.", CW - S(18), SystemColors.GrayText)));
         displayNote = Wrap("", CW, SystemColors.GrayText);
         displayNote.Margin = new Padding(0, S(8), 0, 0);
         ft.Controls.Add(displayNote);
-        ft.Controls.Add(Wrap("While playing, F9 switches between the two.", CW, SystemColors.GrayText));
+        ft.Controls.Add(Wrap("Press F9 in game to switch.", CW, SystemColors.GrayText));
         r60.CheckedChanged += delegate { UpdateButtons(); };
         r120.CheckedChanged += delegate { UpdateButtons(); };
 
@@ -441,24 +437,22 @@ class MainForm : Form {
         running = found && GameFolder.Running(game);
         folderBox.Text = game ?? "";
         if (!found) {
-            Note(folderNote, game == null ? "Disgaea 5 Complete was not found through Steam. Press Browse and choose disgaea5.exe in the game folder."
-                                          : "There is no disgaea5.exe in this folder. Press Browse and choose it in the game folder.", Bad);
+            Note(folderNote, game == null ? "Game not found. Click Browse to select disgaea5.exe."
+                                          : "No disgaea5.exe in this folder. Click Browse to select it.", Bad);
         } else if (GameFolder.Stamp(game) == GameFolder.SteamBuild) {
-            Note(folderNote, "Disgaea 5 Complete, Steam version: supported.", Good);
+            Note(folderNote, "Supported version (Steam).", Good);
         } else {
-            Note(folderNote, "This disgaea5.exe is not the Steam version the mod was made for (2019-01-28). The mod will run, but it " +
-                             "leaves the game's code alone: no flicker fixes, and 120 FPS may not work.", Warn);
+            Note(folderNote, "Unsupported game version. The glitch fixes need the Steam version, and 120 FPS may not work.", Warn);
         }
         state = found ? Mod.Check(game) : Mod.State.None;
         savedFps120 = found && Mod.Installed(state) && Mod.Fps120(game);
 
         int main = Displays.Primary(), best = Displays.Best();
         if (main <= 0) Note(displayNote, "", SystemColors.GrayText);
-        else if (main >= 100) Note(displayNote, "Your main display runs at " + main + " Hz.", Good);
-        else Note(displayNote, "Your main display runs at " + main + " Hz. 120 FPS needs 100 Hz or more" +
-                               (best >= 100 ? ": another of your displays runs at " + best + " Hz." : ": raise the display's refresh rate in Windows first, or choose 60 FPS."), Warn);
+        else if (main >= Displays.Min120) Note(displayNote, "Main display: " + main + " Hz", Good);
+        else Note(displayNote, "Main display: " + main + " Hz. Raise its refresh rate in Windows to use 120 FPS.", Warn);
         if (pick) {
-            bool want120 = Mod.Installed(state) ? savedFps120 : (best >= 100 || best <= 0);
+            bool want120 = Mod.Installed(state) ? savedFps120 : (best >= Displays.Min120 || best <= 0);
             r120.Checked = want120;
             r60.Checked = !want120;
         }
@@ -469,21 +463,20 @@ class MainForm : Form {
     void UpdateButtons() {
         bool found = GameFolder.IsGame(game), want120 = r120.Checked;
         string fpsNow = savedFps120 ? "120 FPS" : "60 FPS", fpsWant = want120 ? "120 FPS" : "60 FPS";
-        string closeFirst = "Close the game to install, update or uninstall the mod.";
+        string closeFirst = " Close the game first.";
         string msg;
         primary.Text = "Install";
         primary.Enabled = false;
         remove.Enabled = found && Mod.Installed(state) && !running;
         if (!found) {
-            msg = "Choose the game folder first.";
+            msg = "Select the game folder.";
         } else if (state == Mod.State.Ours) {
             primary.Text = "Save";
             primary.Enabled = want120 != savedFps120;
-            msg = "Installed and up to date, set to " + fpsNow + "." +
-                  (primary.Enabled ? " Press Save to switch to " + fpsWant + (running ? ": it takes effect in game within a second." : ".")
-                                   : running ? " The game is running: a change of frame rate takes effect within a second of saving." : "");
+            msg = "Installed (" + fpsNow + ")." + (primary.Enabled ? " Click Save to switch to " + fpsWant + "."
+                                                                   : running ? " Close the game to uninstall." : "");
         } else if (!Mod.HavePayload) {
-            msg = "The mod's files are missing next to this program (mod\\dxgi.dll). Extract the whole download first, then run the setup from there.";
+            msg = "mod\\dxgi.dll is missing. Extract the whole zip and run the setup from there.";
             if (state == Mod.State.OursOther) {
                 primary.Text = "Save";
                 primary.Enabled = want120 != savedFps120;
@@ -492,15 +485,15 @@ class MainForm : Form {
             primary.Text = "Update";
             primary.Enabled = !running;
             string have = Mod.Version(Path.Combine(game, Mod.Dll)), mine = Mod.Version(Mod.Payload);
-            msg = (have == mine ? "Another build of version " + have + " is installed" : "Version " + have + " is installed; this download has version " + mine) +
-                  ". Press Update to install this one." + (running ? " " + closeFirst : "");
+            msg = (have == mine ? "A different build is installed. Click Update to replace it."
+                                : "Version " + have + " is installed. Click Update to install version " + mine + ".") + (running ? closeFirst : "");
         } else if (state == Mod.State.Foreign) {
             primary.Enabled = !running;
-            msg = "The game folder has a dxgi.dll from something else (often ReShade or another mod). Install sets it aside and puts it back " +
-                  "if you uninstall." + (running ? " " + closeFirst : "");
+            msg = "Another dxgi.dll is in the game folder (ReShade or another mod). Installing sets it aside; uninstalling restores it." +
+                  (running ? closeFirst : "");
         } else {
             primary.Enabled = !running;
-            msg = running ? "Not installed. " + closeFirst : "Not installed. Choose the frame rate and press Install.";
+            msg = "Not installed." + (running ? closeFirst : "");
         }
         status.ForeColor = SystemColors.ControlText;
         status.Text = msg;
@@ -511,7 +504,7 @@ class MainForm : Form {
 
     // ---------- actions ----------
     void Browse() {
-        using (var d = new OpenFileDialog { Title = "Choose disgaea5.exe in the game folder", Filter = "Disgaea 5|disgaea5.exe", CheckFileExists = true }) {
+        using (var d = new OpenFileDialog { Title = "Select disgaea5.exe", Filter = "Disgaea 5|disgaea5.exe", CheckFileExists = true }) {
             if (GameFolder.IsGame(game)) d.InitialDirectory = game;
             if (d.ShowDialog(this) != DialogResult.OK) return;
             game = GameFolder.Clean(Path.GetDirectoryName(d.FileName));
@@ -526,26 +519,25 @@ class MainForm : Form {
             if (Mod.Installed(state) && (state == Mod.State.Ours || !Mod.HavePayload)) {   // only the frame rate
                 Mod.WriteSettings(game, want120, false);
                 Reload(false);
-                Say("Saved: " + fps + (running ? ". It takes effect in game within a second." : ". Start the game from Steam as usual."), Good);
+                Say("Saved (" + fps + ").", Good);
                 return;
             }
             if (GameFolder.Running(game)) { Reload(false); return; }
             bool aside = false;
             if (state == Mod.State.Foreign) {
-                string text = "The game folder already has a dxgi.dll from something else, often ReShade or another mod:\n\n" +
-                              Path.Combine(game, Mod.Dll) + "\n\nThis mod needs that name. The other file is renamed to " + Mod.Aside +
-                              " and put back if you uninstall. Running the two together has not been tested.\n\nSet it aside and install?";
+                string text = "Another dxgi.dll is in the game folder, likely from ReShade or another mod.\n\nIt will be renamed to " + Mod.Aside +
+                              " and restored when you uninstall. Using both together hasn't been tested.\n\nContinue?";
                 if (MessageBox.Show(this, text, Program.AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
                 aside = true;
             }
             bool update = state == Mod.State.OursOther;
             Mod.Install(game, want120, aside);
             Reload(false);
-            Say((update ? "Updated" : "Installed") + ", set to " + fps + ". Start the game from Steam as usual.", Good);
+            Say((update ? "Updated" : "Installed") + " (" + fps + "). Launch the game from Steam.", Good);
         } catch (UnauthorizedAccessException) {
             AskElevated();
         } catch (Exception ex) {
-            MessageBox.Show(this, "That did not work:\n\n" + ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             Reload(false);
         }
     }
@@ -553,24 +545,23 @@ class MainForm : Form {
     void Remove() {
         if (GameFolder.Running(game)) { Reload(false); return; }
         bool putBack = File.Exists(Path.Combine(game, Mod.Aside));
-        string text = "Remove Disgaea 5 Reforged from this game folder?\n\n" + game + "\n\nThis deletes dxgi.dll, " + Mod.Ini + " and the " + Mod.Data +
-                      " folder (the mod's log). The game's own files were never changed." +
-                      (putBack ? "\n\nThe dxgi.dll that was there before is put back." : "");
+        string text = "Uninstall Disgaea 5 Reforged?\n\nThis removes dxgi.dll, " + Mod.Ini + " and the " + Mod.Data + " folder from the game folder." +
+                      (putBack ? "\n\nThe previous dxgi.dll will be restored." : "");
         if (MessageBox.Show(this, text, Program.AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         try {
             Mod.Uninstall(game, true);
             Reload(true);
-            Say("Uninstalled. The game runs as it shipped.", Good);
+            Say("Uninstalled.", Good);
         } catch (UnauthorizedAccessException) {
             AskElevated();
         } catch (Exception ex) {
-            MessageBox.Show(this, "That did not work:\n\n" + ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             Reload(false);
         }
     }
 
     void AskElevated() {
-        if (MessageBox.Show(this, "Windows did not allow changes in the game folder. Start the setup again as administrator?",
+        if (MessageBox.Show(this, "Windows blocked changes to the game folder. Restart the setup as administrator?",
                             Program.AppName, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         try {
             Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--game \"" + game + "\"") { Verb = "runas", UseShellExecute = true });
