@@ -29,7 +29,7 @@ constexpr const char* kDefaultIni =
     "FrameBurst=None\n"
     "\n"
     "[FrameGen]\n"
-    "; 120 FPS: a real in-between frame every game tick (needs a display at 100 Hz or more; the game still runs at its own speed)\n"
+    "; 120 FPS: a real in-between frame every game tick (needs a display at 120 Hz or more; the game still runs at its own speed)\n"
     "Enable=1\n"
     "\n"
     "[Fixes]\n"
@@ -138,6 +138,7 @@ Config LoadConfig(const std::filesystem::path& ini) {
   if (c.fg_frame_latency < 0 || c.fg_frame_latency > 3) c.fg_frame_latency = d.fg_frame_latency;
   c.fg_vsync = ReadInt(ini, "FrameGen", "VSync", d.fg_vsync) != 0 ? 1 : 0;
   c.fg_dump_at_tick = ReadInt(ini, "FrameGen", "DumpAtTick", d.fg_dump_at_tick);
+  c.fg_test_hz = ReadFloat(ini, "FrameGen", "TestDisplayHz", d.fg_test_hz, 0.0f, 1000.0f);
   c.fix_stale_transforms = ReadBool(ini, "Fixes", "StaleTransforms", d.fix_stale_transforms);
   c.fix_translucent_sort = ReadBool(ini, "Fixes", "TranslucentSort", d.fix_translucent_sort);
   c.fix_frame_pacing = ReadBool(ini, "Fixes", "FramePacing", d.fix_frame_pacing);

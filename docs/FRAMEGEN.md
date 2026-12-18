@@ -94,20 +94,33 @@ game's frame, so the picture moves at 120 Hz while the game logic runs exactly a
    later. The replay draws into the game's own targets, which the next tick draws over from scratch, so no extra
    render targets are needed.
 5. **Pacing**, by the clock. `Present` is not trusted to wait for the display: on the user's PC it returned at
-   once in Disgaea 5 (G-SYNC), and the first build ran the game at nine times its speed. A tick comes every two
-   refreshes of the display's top rate, 0.15 % slower (16.708 ms at 119.88 Hz: 59.85 ticks a second), never faster
-   than 60 a second; the in-between frame goes out at the tick's moment and the game's frame half a tick later. A tick
-   that reaches its moment more than 0.25 ms late starts the schedule over. The game's timer wait is skipped
-   meanwhile (the byte at `renderer+0x17c` is cleared around the limiter call); a call of the game's present function
-   that presents nothing (the opening movie) is held to the same schedule by the clock. DXGI may queue one frame
-   (`[FrameGen] MaxFrameLatency=1`). Below 100 Hz the mod stays off.
+   once in Disgaea 5 (G-SYNC), and the first build ran the game at nine times its speed. The schedule is the ports'
+   shared one (`src/framegen/ft_schedule.h`, a copy of Reforged-FrameTech's; `PlanFor` in `fg_pacing.cpp`): a tick
+   every 1/60 s, the game's own speed, on every display, and longer only where the display could not show the tick's
+   frames sooner (two frames at 119.88 Hz: 16.708 ms, 59.85 ticks a second; at 120.00 Hz 16.692 ms; that 0.15 % keeps
+   frames from coming faster than the display shows them). The in-between frame goes out at the tick's moment and the
+   game's frame half a tick later. A tick that reaches its moment more than 0.25 ms late starts the schedule over.
+   The game's timer wait is skipped meanwhile (the byte at `renderer+0x17c` is cleared around the limiter call); a
+   call of the game's present function that presents nothing (the opening movie) is held to the same schedule by the
+   clock. DXGI may queue one frame (`[FrameGen] MaxFrameLatency=1`). A display has room for the in-between frame
+   from 120 Hz (119.88 counts); below that 120 FPS stays off and the game's frames are paced alone.
 6. **Pacing at 60**, by the same clock (`[Fixes] FramePacing=1`). With 120 FPS off (F9, `[FrameGen] Enable=0`, a
-   display under 100 Hz) the game's timer wait stays skipped and its frame goes out at the tick's moment, a whole
-   number of refreshes apart (two at 119.88 Hz: 16.708 ms). The game's own wait, a waitable timer whose period it
-   adapts, spaced its frames unevenly, and a G-SYNC display shows each frame the moment it is presented: the camera
+   display under 120 Hz) the game's timer wait stays skipped and its frame goes out at the tick's moment, 1/60 s
+   apart (16.692 ms on a 60.00 Hz display, 16.708 ms at 59.94 Hz). The game's own wait, a waitable timer whose period
+   it adapts, spaced its frames unevenly, and a G-SYNC display shows each frame the moment it is presented: the camera
    hitched at 60 and was smooth at 120 (the user, 2026-12-17). Caladrius's mod replaced its game's limiter at 60 the
    same way. With 120 off the log gets a line every 10 s: frames, how far apart on average, their spread, the
    shortest and longest, how many over 20 ms, and what paced them (switch the key live to compare).
+
+   **Every display rate (2026-12-18).** Until build 74E3B081 a tick was counted as a whole number of the display's
+   refreshes (`round(hz / 60)`), which is right only where the rate is a multiple of 60: three refreshes at 165 Hz
+   (18.2 ms), two at 100 Hz (20.0 ms) and at 90 Hz (22.3 ms). The game ran at 92, 83 and 75 % of its speed on those
+   displays, with 120 FPS on or off; the user's 119.88 Hz display never showed it. Seen first in the numbers, then
+   in fgtest with a pretended display rate (`[FrameGen] TestDisplayHz`, VSync=0): 549, 499 and 449 ticks in 10 s.
+   With the shared schedule: 600 ticks in 10 s at 72, 90, 100, 144, 165, 180 and 240 Hz (599 at 60 and at 119.88 Hz,
+   by design), 120 FPS on from 119.88 Hz up, off below. What the schedule does not do: lock to a display without
+   variable refresh (PLAYBOOK P-4; the frames slide against its refreshes), and more than two frames a tick (the
+   mirror records one in-between frame, halfway; 240 FPS would need three, each at its own point).
 
 Anything the twin cannot repeat exactly (a texture mapped on a deferred context, a device without
 `ID3D11DeviceContext1` for those calls) makes that list fall back to the game's own list: never wrong, only not interpolated. A tick whose immediate context

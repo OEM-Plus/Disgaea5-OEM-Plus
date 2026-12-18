@@ -32,6 +32,7 @@ struct Config {
   int fg_frame_latency = 1;  // MaxFrameLatency (ini only, 0-3): frames DXGI may queue while on; 0 = the game's
   int fg_vsync = 1;          // VSync (ini only, 0/1): both frames of a tick presented with VSync (paced by the clock either way)
   int fg_dump_at_tick = 0;   // DumpAtTick (ini only): FrameGenDump at this tick by itself (tests); 0 = off
+  float fg_test_hz = 0;      // TestDisplayHz (ini only): pace as if the display ran at this rate (tests); 0 = the display's own
 
   // [Fixes] (live): the game's own glitches, at 60 FPS too (src/render/stale_fix.h)
   bool fix_stale_transforms = true;  // StaleTransforms: holograms no longer break apart while the camera moves

@@ -6,12 +6,14 @@
 // tick's moment, the game's frame is copied back, and the game's own Present follows half a tick later.
 //
 // Pacing is the mod's own while 120 FPS is on, by the clock: Present is not trusted to wait for the display (in
-// Disgaea 5 on the user's PC it returned at once, and the game ran at nine times its speed). The ticks come every two
-// refreshes of the display's top rate, a hair slower (kSlack), never faster than 60 a second, so a variable-refresh
-// display (G-SYNC) shows each frame for one refresh. The game's own timer wait is skipped meanwhile; a tick in which
-// the game presents nothing (its present function skips Present while the opening movie plays: Media Foundation
-// draws the movie into the window) is held to the same schedule by the clock instead. A tick whose immediate context
-// did something that cannot be done again shows its own frame twice.
+// Disgaea 5 on the user's PC it returned at once, and the game ran at nine times its speed). The schedule is the
+// ports' shared one (ft_schedule.h, PlanFor below): a tick every 1/60 s, the game's own speed, on every display; only
+// where the display's refreshes are the limit (two frames a tick at 119.88 or 120 Hz, one at 60) a hair slower
+// (kSlack), so frames never come faster than the display shows them. A display of 120 Hz or more has room for the
+// in-between frame; below that the game's frames go out alone. The game's own timer wait is skipped meanwhile; a
+// tick in which the game presents nothing (its present function skips Present while the opening movie plays: Media
+// Foundation draws the movie into the window) is held to the same schedule by the clock instead. A tick whose
+// immediate context did something that cannot be done again shows its own frame twice.
 //
 // With 120 FPS off the clock goes on pacing the game ([Fixes] FramePacing): the game's frame goes out at the tick's
 // moment, on the same schedule, and the game's timer wait stays skipped. The game's own wait (a waitable timer whose
@@ -32,6 +34,7 @@
 #include "core/hotkey.h"
 #include "core/log.h"
 #include "framegen/fg_internal.h"
+#include "framegen/ft_schedule.h"
 #include "main.h"
 #include "render/d3d11_hooks.h"
 #include "render/movie_play.h"
@@ -64,8 +67,9 @@ double g_exact_hz = 0;       // the same, exactly (119.88...)
 ULONGLONG g_hz_checked = 0;
 const char* g_off_reason = "starting";
 
-constexpr double kSlack = 0.0015;  // ticks this much slower than two refreshes of the display's top rate
+constexpr double kSlack = 0.0015;  // where the display is the limit, ticks come this much slower than it shows them
 constexpr double kLateMs = 0.25;   // a tick later than this past its moment starts the schedule over
+ft::Plan g_plan = ft::MakePlan(60.0, 0.0);  // how the ticks are paced now (PlanFor; 1/60 s until the display is known)
 double g_due = 0;                  // QPC: when this tick's in-between frame goes out (0: no schedule)
 LONGLONG g_game_call = 0;          // QPC: the game's own Present was called
 bool g_paced = false;              // the mod paced the tick during the game's present function
@@ -160,13 +164,22 @@ double RefreshOf(IDXGISwapChain* sc) {
   return static_cast<double>(dm.dmDisplayFrequency);
 }
 
-// QPC ticks from one tick to the next while paced: a whole number of the display's refreshes (two at 120 Hz, one at
-// 60), a hair slower (kSlack), never faster than 60 a second.
-double TickPeriod() {
-  const double hz = g_exact_hz > 0 ? g_exact_hz : 120.0;
-  const double refreshes = std::max(1.0, std::round(hz / 60.0));
-  return std::max(refreshes / hz * (1.0 + kSlack), 1.0 / 60.0) * Qpf();
+// The schedule on a display of `hz` (0: not known): two frames a tick, the in-between frame and the game's, where
+// 120 FPS is wanted and the display has room for both; else the game's frame alone. A tick lasts 1/60 s, and only
+// longer where the display could not show the tick's frames sooner (119.88 Hz with two frames: 16.708 ms).
+// The schedule before this counted a tick as a whole number of refreshes: three at 165 Hz, two at 100 and at 90 Hz,
+// and the game ran at 92, 83 and 75 % of its speed on those displays, at 60 FPS too (found 2026-12-18 from the
+// numbers, then in fgtest with [FrameGen] TestDisplayHz: 549, 499 and 449 ticks in 10 s).
+ft::Plan PlanFor(double hz, bool between) {
+  ft::PlanOptions o;
+  o.slack = kSlack;
+  o.max_frames_per_tick = 2;  // (the mirror records one in-between frame a tick, halfway)
+  o.want_frames_per_tick = between ? 2 : 1;
+  return ft::MakePlan(60.0, hz, o);
 }
+
+// QPC ticks from one tick to the next while paced.
+double TickPeriod() { return g_plan.tick_s * Qpf(); }
 
 // A game frame going out with 120 FPS off (its Present about to be called).
 void NoteSixty() {
@@ -221,9 +234,13 @@ void Decide(IDXGISwapChain* sc) {
   const ULONGLONG now = GetTickCount64();
   if (now - g_hz_checked > 2000) {
     g_hz_checked = now;
-    const double hz = RefreshOf(sc);
+    const bool test = cfg.fg_test_hz > 0;
+    const double hz = test ? cfg.fg_test_hz : RefreshOf(sc);
     if (static_cast<int>(hz * 100.0 + 0.5) != static_cast<int>(g_exact_hz * 100.0 + 0.5)) {
-      NR_INFO("120 FPS: the display runs at %.3f Hz", hz);
+      const ft::Plan p = PlanFor(hz, true);
+      NR_INFO("120 FPS: the display runs at %.3f Hz%s: %s", hz,
+              test ? " ([FrameGen] TestDisplayHz: not the display's own rate)" : "",
+              p.frames_per_tick >= 2 ? "room for the in-between frame" : p.why);
     }
     g_exact_hz = hz;
     g_hz = static_cast<int>(hz + 0.5);
@@ -231,10 +248,13 @@ void Decide(IDXGISwapChain* sc) {
   const char* reason = nullptr;
   if (!cfg.framegen) reason = "[FrameGen] Enable=0";
   else if (!g_switch_on) reason = "switched off";
-  else if (g_hz < 100) reason = "the display runs below 100 Hz";
+  else if (!(g_exact_hz > 0)) reason = "the display's refresh rate is not known";
+  else if (PlanFor(g_exact_hz, true).frames_per_tick < 2) reason = "the display runs below 120 Hz";
   else if (!g.imm) reason = "no device";
   const bool live = reason == nullptr;
-  const bool pace = live || (g_hooked && g.imm && cfg.fix_frame_pacing);  // (at 120 as it always was)
+  g_plan = PlanFor(g_exact_hz, live);  // (for the ticks from here on, like `live` itself)
+  // (at 120 as it always was; with a test display rate the clock paces without the game's limiter, in fgtest)
+  const bool pace = live || ((g_hooked || cfg.fg_test_hz > 0) && g.imm && cfg.fix_frame_pacing);
   if (pace != g_pace.load()) {
     SetLatency(pace);
     g_due = 0;
