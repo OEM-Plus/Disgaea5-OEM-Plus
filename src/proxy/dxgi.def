@@ -1,0 +1,24 @@
+; Export table of the system dxgi.dll (Windows 11 26300), same names and ordinals.
+; CreateDXGIFactory* are implemented by us; everything else jumps straight to the real DLL.
+LIBRARY dxgi
+EXPORTS
+    ApplyCompatResolutionQuirking      = Fwd_ApplyCompatResolutionQuirking      @1
+    CompatString                       = Fwd_CompatString                       @2
+    CompatValue                        = Fwd_CompatValue                        @3
+    DXGIDumpJournal                    = Fwd_DXGIDumpJournal                    @4
+    PIXBeginCapture                    = Fwd_PIXBeginCapture                    @5
+    PIXEndCapture                      = Fwd_PIXEndCapture                      @6
+    PIXGetCaptureState                 = Fwd_PIXGetCaptureState                 @7
+    SetAppCompatStringPointer          = Fwd_SetAppCompatStringPointer          @8
+    UpdateHMDEmulationStatus           = Fwd_UpdateHMDEmulationStatus           @9
+    CreateDXGIFactory                  = NR_CreateDXGIFactory                   @10
+    CreateDXGIFactory1                 = NR_CreateDXGIFactory1                  @11
+    CreateDXGIFactory2                 = NR_CreateDXGIFactory2                  @12
+    DXGID3D10CreateDevice              = Fwd_DXGID3D10CreateDevice              @13
+    DXGID3D10CreateLayeredDevice       = Fwd_DXGID3D10CreateLayeredDevice       @14
+    DXGID3D10GetLayeredDeviceSize      = Fwd_DXGID3D10GetLayeredDeviceSize      @15
+    DXGID3D10RegisterLayers            = Fwd_DXGID3D10RegisterLayers            @16
+    DXGIDeclareAdapterRemovalSupport   = Fwd_DXGIDeclareAdapterRemovalSupport   @17
+    DXGIDisableVBlankVirtualization    = Fwd_DXGIDisableVBlankVirtualization    @18
+    DXGIGetDebugInterface1             = Fwd_DXGIGetDebugInterface1             @19
+    DXGIReportAdapterConfiguration     = Fwd_DXGIReportAdapterConfiguration     @20

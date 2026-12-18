@@ -1,0 +1,19 @@
+/build/
+/out/
+/.vs/
+*.user
+CMakeUserPresets.json
+__pycache__/
+# What a loadtest run leaves behind (built by tools/loadtest/build.bat, written by run.ps1)
+/tools/loadtest/loadtest.exe
+/tools/loadtest/*.obj
+/tools/loadtest/stdout.txt
+/tools/loadtest/Disgaea5-Reforged.ini
+/tools/loadtest/Disgaea5-Reforged/
+# What an fgtest run leaves behind (built by tools/fgtest/build.bat, written by run.ps1)
+/tools/fgtest/fgtest.exe
+/tools/fgtest/*.obj
+/tools/fgtest/stdout.txt
+/tools/fgtest/dxgi.dll
+/tools/fgtest/Disgaea5-Reforged.ini
+/tools/fgtest/Disgaea5-Reforged/
