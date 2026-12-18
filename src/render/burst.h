@@ -1,0 +1,15 @@
+#pragma once
+// Frame burst (hotkey [Hotkeys] FrameBurst; [Debug] BurstFrames=N): the game's next N frames as it presents them,
+// saved as PNG files to Disgaea5-Reforged\burst\<time>_NN.png. For faults that show only in motion and that a single
+// capture misses (the flicker of glasses and holograms, 2026-12-17): the frames are consecutive ticks. Each frame is
+// copied on the GPU as it is presented; after the last one the game stalls for a moment while they are read back,
+// and the files are written on another thread. Game frames only (with 120 FPS on, not the in-between frames).
+
+#include <dxgi.h>
+
+namespace nr::burst {
+
+// Once per game frame, before the real Present (the back buffer holds the frame).
+void OnGamePresent(IDXGISwapChain* sc);
+
+}  // namespace nr::burst
