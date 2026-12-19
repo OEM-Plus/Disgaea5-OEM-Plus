@@ -25,6 +25,10 @@
 // list is no place in the tick's order (each square was paired with another, the grid drawn as a block of squares
 // halfway between their neighbours: the user's capture of 2026-12-17 10:00). A sprite farther than kMaxJump on either
 // axis is passed over before the fit is worked out, so a field of particles costs little.
+// Shape is paired as place is: among several records of its image a sprite takes the one of its size and turn (the
+// way its first corner lies from its centre), one whose corner is kMaxJump off is another sprite, and the place in
+// the order never beats a record nearer in shape (copies of one picture around one point, each turned and sized its
+// own way and dealt out to two lists: see Fits and FindPrevSprite).
 
 #include <algorithm>
 #include <cmath>
@@ -101,6 +105,7 @@ uint64_t Ptr(const void* p) { return reinterpret_cast<uintptr_t>(p); }
 struct SpriteState {
   float cx = 0, cy = 0, mx = 0, my = 0;
   float hw = 0, hh = 0;  // half width and height (pixels)
+  float ox = 0, oy = 0;  // its first corner from its centre (pixels): with the size, how it is turned
   uint32_t grp_before = 0;
   uint8_t rest = 0;
   bool hist = false;
@@ -977,16 +982,27 @@ bool GroupBefore(const History& h, uint64_t tag, uint32_t now, float x, float y,
 
 float Gap(const Rec& r, uint32_t now) { return static_cast<float>(std::max<int32_t>(1, static_cast<int32_t>(now - r.tick))); }
 
-// Can record i of the tick before be the sprite at (x, y) of half size (hw, hh): is it where that one was, or where its
-// movement leads? cost: how far from there, plus how much its size differs (pixels: two copies of one image at one
-// place, as the guides' marker text and its larger outline, are told apart by their size); step: set when it is
-// passed over as resting.
-bool Fits(const History& h, uint32_t i, uint32_t now, float x, float y, float hw, float hh, float* cost, bool* step) {
+// Can record i of the tick before be the sprite `s` (its centre, half size and first corner): is it where that one
+// was, or where its movement leads? cost: how far from there, plus how much its shape differs; shape: that part alone
+// (pixels: the larger of the change in size and of the way its first corner went around its centre. Two copies of
+// one image at one place, as the guides' marker text and its larger outline, are told apart by their size; the Item
+// World's backdrop is one picture of scattered items drawn four times around one point, each copy turned its own way
+// and shrinking: boxes around two of them can be the same size, their corners are hundreds of pixels apart, and a
+// copy's own record is 4 off); step: set when it is passed over as resting. many: its image has other records: then
+// a corner farther than kMaxJump from where it was is another sprite, as a centre that far off is (without that a
+// copy that starts again at full size took another copy's record, their centre being one).
+bool Fits(const History& h, uint32_t i, uint32_t now, const SpriteState& s, bool many, float* cost, bool* step,
+          float* shape = nullptr) {
   if (Used(h, i)) return false;
   const SpriteState& p = h.recs[i].s;
   const float gap = Gap(h.recs[i], now);
+  const float x = s.cx, y = s.cy;
   const float dx = x - p.cx, dy = y - p.cy, dd = dx * dx + dy * dy;
   if (dd >= kMaxJump * kMaxJump) return false;
+  const float turn = std::hypot(s.ox - p.ox, s.oy - p.oy);
+  if (many && turn >= kMaxJump) return false;
+  const float differs = std::max(turn, std::fabs(s.hw - p.hw) + std::fabs(s.hh - p.hh));
+  if (shape) *shape = differs;
   bool ok = dd <= kStill * kStill;
   if (ok) *cost = std::sqrt(dd);
   if ((p.mx != 0 || p.my != 0) && (!p.hist || p.rest < kRested)) {
@@ -997,14 +1013,14 @@ bool Fits(const History& h, uint32_t i, uint32_t now, float x, float y, float hw
     }
   }
   if (!ok && p.hist && p.rest >= kRested) *step = true;
-  if (ok) *cost += std::fabs(hw - p.hw) + std::fabs(hh - p.hh);
+  if (ok) *cost += differs;
   return ok;
 }
 
 // The pair of a sprite of image `key` at (x, y) on twin `t` (see the top of the file); `prev` gets its floats, `st` the
 // sprite's state for the next tick.
 SpriteFind FindPrevSprite(Twin* t, uint64_t key, uint64_t tag, uint32_t n, float x, float y, float hw, float hh,
-                          float* prev, SpriteState* st) {
+                          float ox, float oy, float* prev, SpriteState* st) {
   SpriteFind out;
   out.rank = t->ranks[key]++;
   const uint32_t now = g.tick.load(std::memory_order_relaxed);
@@ -1012,6 +1028,8 @@ SpriteFind FindPrevSprite(Twin* t, uint64_t key, uint64_t tag, uint32_t n, float
   st->cy = y;
   st->hw = hw;
   st->hh = hh;
+  st->ox = ox;
+  st->oy = oy;
   AcquireSRWLockShared(&g_hist_lock);
   const History& h = *g_hist;
   uint32_t cand[kMaxCandidates];
@@ -1026,25 +1044,31 @@ SpriteFind FindPrevSprite(Twin* t, uint64_t key, uint64_t tag, uint32_t n, float
   uint32_t j = kNoSeq;
   bool step = false;
   if (nc) {
-    float rc = 0;
-    const bool r_ok = jr != kNoSeq && Fits(h, jr, now, x, y, hw, hh, &rc, &step);
+    const bool many = nc > 1;
+    float rc = 0, rs = 0;
+    const bool r_ok = jr != kNoSeq && Fits(h, jr, now, *st, many, &rc, &step, &rs);
     if (r_ok && rc <= kOrderSlack) {
       j = jr;
       out.cost = rc;
     } else {
-      float best = INFINITY, c = 0;
+      float best = INFINITY, c = 0, cs = 0, bs = 0;
       for (uint32_t k = 0; k < nc; ++k) {
         const SpriteState& p = h.recs[cand[k]].s;
         if (std::fabs(x - p.cx) >= kMaxJump || std::fabs(y - p.cy) >= kMaxJump) continue;  // (Fits: another sprite)
-        if (Fits(h, cand[k], now, x, y, hw, hh, &c, &step) && c < best) {
+        if (Fits(h, cand[k], now, *st, many, &c, &step, &cs) && c < best) {
           best = c;
+          bs = cs;
           j = cand[k];
           if (c == 0) break;  // (where it was, of its size: none fits better)
         }
       }
       out.cost = best;
       const bool steady = nc > 1 && h.recs[cand[0]].s.grp_before == nc;
-      if (r_ok && j != jr && (steady ? best > kOrderSlack : rc <= best + kOrderSlack)) {
+      // The place in the order settles which of several records as near in place is the sprite's (rows starting to
+      // scroll, a trail), never which shape it had: the place is counted in this list alone, and the game deals one
+      // image's sprites out to several lists, after another one each tick (the backdrop's copies were each drawn
+      // halfway to another copy: the user's "entire background is flickering", 2026-12-18).
+      if (r_ok && j != jr && rs <= bs + kOrderSlack && (steady ? best > kOrderSlack : rc <= best + kOrderSlack)) {
         j = jr;
         out.cost = rc;
       }
@@ -1511,9 +1535,10 @@ const uint8_t* LerpSprite(Twin* t, const Pending& p, const DrawInfo& d) {
   }
   float hw, hh;
   Extent(cur, verts, per, &hw, &hh);
+  const float ox = cur[0] / cur[3] * kPxX - x, oy = cur[1] / cur[3] * kPxY - y;  // (Centre checked w)
   float* const prev = t->sprite_prev.data();
   SpriteState st;
-  SpriteFind find = FindPrevSprite(t, key, Ptr(t->ps_srv0), n, x, y, hw, hh, prev, &st);
+  SpriteFind find = FindPrevSprite(t, key, Ptr(t->ps_srv0), n, x, y, hw, hh, ox, oy, prev, &st);
   Record(t, key, Ptr(t->ps_srv0), cur, n, &st);
   if (find.pick == SpritePick::kNone) {
     g_count.unpaired.fetch_add(1, std::memory_order_relaxed);

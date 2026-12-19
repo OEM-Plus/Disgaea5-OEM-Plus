@@ -394,6 +394,43 @@ int main(int argc, char** argv) {
     ID3D11ShaderResourceView* none = nullptr;
     d->PSSetShaderResources(0, 1, &none);
   };
+  // The Item World's backdrop: four copies of one image around one point (604, 266), each of its own size, turned its
+  // own way and turning (1.5 to 3.5 degrees a tick: its corners go about 2 pixels of a 1280-wide screen), each in its
+  // own colour. The first one to three are drawn in list 1, the rest in list 0, which is recorded first; another
+  // number each tick: the place of a copy in its list's order is then not its place among the four of the tick
+  // before, and the list recorded first is not the one that holds the first copy (FRAMEGEN.md, "Copies of one
+  // picture").
+  ID3D11ShaderResourceView* const tex_back = texture(0xffffffffu);
+  ID3D11Buffer* vb_back[4];
+  for (auto& b : vb_back) b = buffer(128, D3D11_BIND_VERTEX_BUFFER, D3D11_USAGE_DEFAULT, nullptr);
+  auto backdrop = [&](ID3D11DeviceContext* d, unsigned t, int list) {
+    const UINT st = 28, of = 0;
+    static const float side[4] = {48, 38, 28, 18};             // (pixels of the 640x360 target)
+    static const float start[4] = {10, 130, -50, 75};          // (degrees)
+    static const float turn[4] = {1.5f, -2.0f, 2.5f, -3.5f};   // (degrees a tick)
+    static const uint32_t col[4] = {0xff4040ffu, 0xff40ff40u, 0xffff4040u, 0xff40ffffu};
+    static const float sx[4] = {-1, -1, 1, 1}, sy[4] = {1, -1, 1, -1};  // (the grid's winding)
+    static const float uv[4][2] = {{0.4f, 0.8f}, {0.4f, 0.6f}, {0.5f, 0.8f}, {0.5f, 0.6f}};
+    const int in_first = 1 + static_cast<int>(t % 3);
+    d->PSSetShaderResources(0, 1, &tex_back);
+    for (int k = 0; k < 4; ++k) {
+      if ((k >= in_first) != (list == 0)) continue;
+      const float a = (start[k] + turn[k] * static_cast<float>(t)) * 3.14159265f / 180.f, h = side[k] / 2;
+      const float c = cosf(a), sn = sinf(a);
+      Sprite q[4];
+      for (int v = 0; v < 4; ++v) {
+        const float px = h * (sx[v] * c - sy[v] * sn), py = h * (sx[v] * sn + sy[v] * c);
+        q[v] = {{(604 + px) / 320.f - 1, 1 - (266 + py) / 180.f, 0.30f - 0.01f * k, 1}, col[k], {uv[v][0], uv[v][1]}};
+      }
+      uint8_t qd[128] = {};
+      memcpy(qd, q, sizeof(q));
+      d->UpdateSubresource(vb_back[k], 0, nullptr, qd, 0, 0);
+      d->IASetVertexBuffers(0, 1, &vb_back[k], &st, &of);
+      d->DrawIndexed(4, 0, 0);
+    }
+    ID3D11ShaderResourceView* none = nullptr;
+    d->PSSetShaderResources(0, 1, &none);
+  };
   ID3D11Buffer* fan_vb = buffer(512, D3D11_BIND_VERTEX_BUFFER, D3D11_USAGE_DEFAULT, nullptr);  // room for 18 vertices
   constexpr int kGlyphVbs = 64;
   ID3D11Buffer* glyph_vb[kGlyphVbs];
@@ -507,6 +544,7 @@ int main(int argc, char** argv) {
       walker(d1, ticks, 3);
       walker(d1, ticks, 1);
       grid(d1, ticks, 0);
+      backdrop(d1, ticks, 0);
       {
         // The jumping camera's scene (see vb_small): a jump of 18 ticks every 30 (it leaves the ground at full speed,
         // turns at the top, stops on landing) and a slow pan. Piece 3 is drawn every third tick, piece 4 on ticks 5, 6
@@ -780,6 +818,7 @@ int main(int argc, char** argv) {
              0.45f, 0.25f * frame + 0.2f, 0.49f);
       }
       grid(d2, ticks, 1);
+      backdrop(d2, ticks, 1);
       d2->CopyResource(bb, rt);
       CHECK(d2->FinishCommandList(FALSE, &l2l));
     }

@@ -233,3 +233,21 @@ the grid as a block of squares moved toward their neighbours, holes and all. Eve
 place and movement, with records farther than kMaxJump on either axis passed over before the fit is worked out; the
 tick's-end guess pairs a large group nearest first as well. fgtest's range grid (271 squares at rest, dealt to both
 lists in another order every tick): 1012 pixels off in the installed build's in-between, 0 now.
+
+**Copies of one picture around one point** (the Item World's backdrop, 2026-12-18). The sky behind an Item World
+floor is two pictures of scattered items, each drawn four times around one point; every copy has its own size and
+turn, and all shrink and turn a little each tick (a corner goes about 4 pixels of a 1280-wide screen). Same image,
+same centre: every record of the tick before "fitted" every copy by place, and the cost was the change of the box
+around the sprite, which two copies turned differently can share. The place in the draw order then decided, and it is
+counted in one list: the game deals the eight copies out to two lists, after another copy each tick, and the list with
+the later copies is often recorded first. One copy took another's record and the rest followed: six of the eight were
+drawn halfway to another copy's size and turn (the user: "Actually entire background is flickering", only at 120).
+Three rules now: a sprite's shape is its size and the way its first corner lies from its centre, and the fit costs the
+larger change (own record 4 off, any other copy's 280 or more); among several records of one image, one whose corner
+is `kMaxJump` off is another sprite (a copy that starts again at full size is drawn where the game has it); the place
+in the order never beats a record nearer in shape. The evening's captures replayed through both rules
+(`tools/fgtest/checks/pairsim.py`, which reproduces the build's own picks): 6 and 6 wrong pairs before, none after, no
+other pick changed. fgtest: four turning squares of one image around (604, 266), the later ones in the list recorded
+first (`tools/fgtest/checks/backdrop.py`: about 1550 pixels wrong on build 77D20A50, at most 16 after).
+The user on build 7DA26D14: "Background is fixed, no more flickering".
+
