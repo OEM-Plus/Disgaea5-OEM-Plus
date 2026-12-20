@@ -23,7 +23,6 @@ To keep the logos and loading screen, or the opening movie, untick them in the s
 To play without the mod, run the setup and click Disable. Enable switches it back on.
 
 
-
 Uninstall
 ---------
 Run the setup and click Uninstall, or delete dxgi.dll, Disgaea5-OEM-Plus.ini and the Disgaea5-OEM-Plus folder
