@@ -29,7 +29,7 @@
 #include "render/stale_fix.h"
 #include "render/vtables.h"
 
-// The game's D3D11 calls, as Disgaea5-Reforged's core sees them. Copied from NieR:Automata's NieR-Reforged
+// The game's D3D11 calls, as Disgaea5-OEM-Plus's core sees them. Copied from NieR:Automata's NieR-Reforged
 // (commit 8e9b89f) without its modules: a module ported to Disgaea 5 adds its calls to these hooks again.
 // Each hook: the game's own call (Classify) is counted, traced and profiled; the mod's own calls (ModScope) pass.
 // 120 FPS (src/framegen): every call the game makes on a followed deferred context is repeated on its twin.
@@ -584,7 +584,7 @@ HRESULT STDMETHODCALLTYPE FinishCommandList_Hook(ID3D11DeviceContext* c, BOOL re
 
 // ---- device: render target creation log -----------------------------------------
 // [Debug] RenderTargetLog=1: every render target, depth buffer and UAV texture, and every UAV buffer over 1 MB,
-// with the game's call site: Disgaea5-Reforged\rendertargets.tsv (rewritten each session). Shows what scales
+// with the game's call site: Disgaea5-OEM-Plus\rendertargets.tsv (rewritten each session). Shows what scales
 // with resolution.
 
 std::mutex g_rt_mutex;

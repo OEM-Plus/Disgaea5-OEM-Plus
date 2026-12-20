@@ -1,4 +1,4 @@
-"""Reads Disgaea5-Reforged frame traces (v3; v2 too) and prints summaries.
+"""Reads Disgaea5-OEM-Plus frame traces (v3; v2 too) and prints summaries.
 
 v3 traces have a ctx column: I = the immediate context, Dn = the game's deferred context n (plus :thread id).
 (Replicant's notes:) Replicant draws its whole frame on the immediate context (render thread); it creates one deferred context but did not
@@ -13,7 +13,7 @@ Usage:
   py tools/trace/trace.py event   <trace.tsv> <n> [...]  # one event in full, constant buffers decoded by name
   py tools/trace/trace.py cb      <trace.tsv> <name>     # every version of a named cbuffer (e.g. SceneBuffer) used
   py tools/trace/trace.py shaders <trace.tsv>            # shader hashes with draw counts and cbuffer names
-Options: --shaders <dir> reads the shader dumps from <dir> (default: the game folder's Disgaea5-Reforged/shaders).
+Options: --shaders <dir> reads the shader dumps from <dir> (default: the game folder's Disgaea5-OEM-Plus/shaders).
 """
 from __future__ import annotations
 

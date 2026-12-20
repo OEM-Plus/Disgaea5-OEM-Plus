@@ -8,14 +8,14 @@ __pycache__/
 /tools/loadtest/loadtest.exe
 /tools/loadtest/*.obj
 /tools/loadtest/stdout.txt
-/tools/loadtest/Disgaea5-Reforged.ini
-/tools/loadtest/Disgaea5-Reforged/
+/tools/loadtest/Disgaea5-OEM-Plus.ini
+/tools/loadtest/Disgaea5-OEM-Plus/
 # What an fgtest run leaves behind (built by tools/fgtest/build.bat, written by run.ps1)
 /tools/fgtest/fgtest.exe
 /tools/fgtest/*.obj
 /tools/fgtest/stdout.txt
 /tools/fgtest/dxgi.dll
-/tools/fgtest/Disgaea5-Reforged.ini
-/tools/fgtest/Disgaea5-Reforged/
+/tools/fgtest/Disgaea5-OEM-Plus.ini
+/tools/fgtest/Disgaea5-OEM-Plus/
 # Release zips made by tools/release/package.ps1
 /dist/

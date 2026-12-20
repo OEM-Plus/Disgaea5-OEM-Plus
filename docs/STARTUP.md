@@ -71,7 +71,7 @@ and leaves the game as it is when they differ; on a game build the mod does not 
   counts ticks for time (30 after a resize, 10 between tries). Only the start-up's loading: later loading runs with
   the game.
 
-The players' setup (`tools/setup/Disgaea5ReforgedSetup.cs`) shows them as two boxes under "Game Start", both ticked:
+The players' setup (`tools/setup/Disgaea5OEMPlusSetup.cs`) shows them as two boxes under "Game Start", both ticked:
 "Skip the logos and loading screen" writes `SkipLogos` and `FastLoading` together, "Skip the opening movie" writes
 `SkipMovie`. With the movie kept, the mod draws it (the base game's shows black with sound where Windows'
 "Optimizations for windowed games" is on).
@@ -104,7 +104,7 @@ machine (`docs/FRAMEGEN.md`; the mod is what draws it).
   line whenever the game's own clock (`exe+0xbe41d8`, read every tick) stood still for 100 ms or more, and a last
   line with the totals.
 - **Pictures** (`[Debug] StartupShots=1`). One small picture a second and one at every change, of what the game is
-  about to present, in `Disgaea5-Reforged\startup\`. A picture of a frame that was not presented has "not shown" in
+  about to present, in `Disgaea5-OEM-Plus\startup\`. A picture of a frame that was not presented has "not shown" in
   its name.
 
 ## What is left, and what was not tried

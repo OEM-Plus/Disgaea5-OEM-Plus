@@ -1,5 +1,5 @@
 // Pictures of the 120 FPS frames, for checking the in-between frame by eye: the game's frame of a tick, the
-// in-between frame shown after it and the game's next frame, saved as PNG files to Disgaea5-Reforged\framegen\
+// in-between frame shown after it and the game's next frame, saved as PNG files to Disgaea5-OEM-Plus\framegen\
 // (hotkey [Hotkeys] FrameGenDump, or [FrameGen] DumpAtTick=N). The game stalls for a moment while they are written.
 
 #include <wincodec.h>

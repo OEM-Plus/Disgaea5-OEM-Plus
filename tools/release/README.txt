@@ -1,5 +1,5 @@
-Disgaea 5 Reforged {VERSION}
-========================
+Disgaea 5 OEM+ {VERSION}
+====================
 
 For Disgaea 5 Complete on PC (Steam).
 
@@ -13,7 +13,7 @@ For Disgaea 5 Complete on PC (Steam).
 Install
 -------
 1. Extract the zip. The Disgaea 5 folder is the best place, so it's easy to find later, but any folder works.
-2. Run Disgaea5-Reforged-Setup.exe. If the game isn't found, click Browse and select disgaea5.exe.
+2. Run Disgaea5-OEM-Plus-Setup.exe. If the game isn't found, click Browse and select disgaea5.exe.
 3. Choose 60 or 120 FPS and click Install.
 
 Press F9 in game to swap between 60 FPS and 120 FPS.
@@ -23,9 +23,15 @@ To keep the logos and loading screen, or the opening movie, untick them in the s
 To play without the mod, run the setup and click Disable. Enable switches it back on.
 
 
+Updating from 0.1.0
+-------------------
+Version 0.1.0 was named Disgaea 5 Reforged. Run the new setup and click Update. Your settings are kept; the settings
+file and the log folder in the game folder get the new name. The old extracted folder can be deleted.
+
+
 Uninstall
 ---------
-Run the setup and click Uninstall, or delete dxgi.dll, Disgaea5-Reforged.ini and the Disgaea5-Reforged folder
+Run the setup and click Uninstall, or delete dxgi.dll, Disgaea5-OEM-Plus.ini and the Disgaea5-OEM-Plus folder
 from the game folder. Then delete the extracted folder.
 
 
@@ -34,4 +40,4 @@ Notes
 - Only the Steam version is supported.
 - The mod uses dxgi.dll, the same file name as ReShade. The setup sets an existing dxgi.dll aside and restores it
   when you uninstall. Using both together hasn't been tested.
-- For bug reports, include Disgaea5-Reforged\Disgaea5-Reforged.log from the game folder.
+- For bug reports, include Disgaea5-OEM-Plus\Disgaea5-OEM-Plus.log from the game folder.

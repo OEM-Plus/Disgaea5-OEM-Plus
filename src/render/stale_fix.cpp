@@ -954,7 +954,7 @@ void BeforeDrawIndexed(ID3D11DeviceContext* c, UINT count, UINT start, INT base)
 }
 
 // Every small group (a display of one or two quads) of a tick in which the camera's move was known, one row per block
-// it drew: Disgaea5-Reforged\stale_small.tsv. What such a display does tick by tick during a jump, with what the
+// it drew: Disgaea5-OEM-Plus\stale_small.tsv. What such a display does tick by tick during a jump, with what the
 // fix did to it (the user's "worst" display is two triangles: a group too small for the log lines above).
 static void SmallGroup(uint32_t tick, uint64_t ref, const Group& g, uint32_t draws) {
   static FILE* file = nullptr;

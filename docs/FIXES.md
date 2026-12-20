@@ -14,7 +14,7 @@ old: the group's 3x3 part, but its translation behind the group's along the came
 its texture scroll (`uv_z.y`, +0.01 a tick) 1 or 2 ticks old, its ViewVector a little off. The same triangle was right
 in the frame before and after; a triangle new in the frame was never one of them. While the camera stands still the
 old block is the same as the new one, so the glitch shows only while it moves: the player jumping cuts the screen
-diagonally (`Disgaea5-Reforged\framegen\20261217_084847_1_game.png`). The block is built at `0x1403d3de9` /
+diagonally (`Disgaea5-OEM-Plus\framegen\20261217_084847_1_game.png`). The block is built at `0x1403d3de9` /
 `0x1403d6acd` from a record's matrix pointer (`[rec+0x70]`); presumably a few records still point at an older
 matrix (not traced to its source: the fix works on the draws).
 
@@ -76,7 +76,7 @@ left behind, with its group's block for up to 12 ticks running and with its own 
 right counts as having made the camera's move; where a draw of the group has made the camera's move, its block is
 taken wherever the left-behind one lies (triangles of one model share a transform; the "behind" test stays only for
 a draw with no such mate, against this tick's camera move or the one before, for the top of a jump). The watch
-writes every group of up to 4 triangles, tick by tick while the camera moves, to `Disgaea5-Reforged\stale_small.tsv`
+writes every group of up to 4 triangles, tick by tick while the camera moves, to `Disgaea5-OEM-Plus\stale_small.tsv`
 (blocks, who made the camera's move, who kept the old block, what was put right, why not).
 
 **The watch** (`[Debug] StaleTransformsLog=1`, fix on or off): at each tick's end, every group of one-triangle draws

@@ -28,18 +28,42 @@ FILETIME IniWriteTime() {
   return a.ftLastWriteTime;
 }
 
+// Up to 0.1.0 the mod was named Disgaea5-Reforged. What it left in the game folder under that name (the settings,
+// the log folder, the settings app's profiles) is taken over under the new names before anything is read, so an
+// update keeps the player's settings. A new name that already exists is left alone; a rename that fails (a file in
+// use) is tried again at the next start. Returns how many were taken over.
+int AdoptOldNames(const std::filesystem::path& dir) {
+  static const wchar_t* const kNames[][2] = {
+      {L"Disgaea5-Reforged.ini", L"Disgaea5-OEM-Plus.ini"},
+      {L"Disgaea5-Reforged", L"Disgaea5-OEM-Plus"},
+      {L"Disgaea5-Reforged_profiles", L"Disgaea5-OEM-Plus_profiles"},
+  };
+  int taken = 0;
+  std::error_code ec;
+  for (const auto& n : kNames) {
+    if (!std::filesystem::exists(dir / n[0], ec) || std::filesystem::exists(dir / n[1], ec)) continue;
+    std::filesystem::rename(dir / n[0], dir / n[1], ec);
+    if (!ec) ++taken;
+  }
+  // (the old log, moved with its folder: this session writes a new one)
+  std::filesystem::remove(dir / L"Disgaea5-OEM-Plus" / L"Disgaea5-Reforged.log", ec);
+  return taken;
+}
+
 void InitCore() {
   g_game = DetectGame();
-  g_paths.ini = g_game.game_dir / L"Disgaea5-Reforged.ini";
-  g_paths.data_dir = g_game.game_dir / L"Disgaea5-Reforged";
+  const int adopted = AdoptOldNames(g_game.game_dir);
+  g_paths.ini = g_game.game_dir / L"Disgaea5-OEM-Plus.ini";
+  g_paths.data_dir = g_game.game_dir / L"Disgaea5-OEM-Plus";
 
   // The log opens first so anything the ini has wrong is in it.
-  log::Init(g_paths.data_dir / L"Disgaea5-Reforged.log", log::Level::Info);
+  log::Init(g_paths.data_dir / L"Disgaea5-OEM-Plus.log", log::Level::Info);
   g_config = LoadConfig(g_paths.ini);
   g_ini_time = IniWriteTime();
   log::SetLevel(g_config.log_level);
 
   NR_INFO("%s %s loaded into %s", NR_NAME, NR_VERSION_STRING, log::Narrow(g_game.exe_path.wstring()).c_str());
+  if (adopted) NR_INFO("Taken over from Disgaea5-Reforged (the mod's name up to 0.1.0): %d of its settings, log folder and profiles", adopted);
   NR_INFO("Game build: %s (PE timestamp 0x%08X, image size 0x%X)", g_game.build_name, g_game.pe_timestamp,
           g_game.image_size);
   if (!g_game.known_build) NR_WARN("Unrecognised game build; game-specific patches may not apply.");
@@ -94,7 +118,7 @@ void ReloadSettingsIfChanged() {
   if (CompareFileTime(&t, &g_ini_time) == 0) return;
   g_ini_time = t;
   ApplyReload();
-  NR_INFO("Settings changed in Disgaea5-Reforged.ini, applied");
+  NR_INFO("Settings changed in Disgaea5-OEM-Plus.ini, applied");
 }
 
 void EnsureLateInit() {

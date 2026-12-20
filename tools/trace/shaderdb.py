@@ -1,4 +1,4 @@
-"""Builds a database of the game's shaders from the disassembly dumps (Disgaea5-Reforged\\shaders\\*.asm).
+"""Builds a database of the game's shaders from the disassembly dumps (Disgaea5-OEM-Plus\\shaders\\*.asm).
 
 For each shader: stage, constant buffers (name, slot, size, variables with offsets), textures, samplers, UAVs and
 signatures. Used by trace.py to name constant buffer contents and shader inputs.
@@ -15,7 +15,7 @@ import re
 import sys
 from collections import defaultdict
 
-DEFAULT_DIR = pathlib.Path(r"C:\Program Files (x86)\Steam\steamapps\common\Disgaea 5 Complete\Disgaea5-Reforged\shaders")
+DEFAULT_DIR = pathlib.Path(r"C:\Program Files (x86)\Steam\steamapps\common\Disgaea 5 Complete\Disgaea5-OEM-Plus\shaders")
 
 VAR_RE = re.compile(r"^//\s+(.+?)\s+(\w+)(\[\d+\])?;\s+// Offset:\s+(\d+) Size:\s+(\d+)( \[unused\])?")
 BIND_RE = re.compile(r"^//\s+(\S+)\s+(\w+)\s+(\S+)\s+(\S+)\s+(\w+?)(\d+)\s+(\d+)\s*$")

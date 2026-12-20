@@ -8,8 +8,8 @@
 namespace nr {
 
 struct Paths {
-  std::filesystem::path ini;       // <game>\Disgaea5-Reforged.ini
-  std::filesystem::path data_dir;  // <game>\Disgaea5-Reforged\ (log, shader dumps, traces)
+  std::filesystem::path ini;       // <game>\Disgaea5-OEM-Plus.ini
+  std::filesystem::path data_dir;  // <game>\Disgaea5-OEM-Plus\ (log, shader dumps, traces)
 };
 
 const GameInfo& Game();

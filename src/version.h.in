@@ -1,6 +1,6 @@
 #pragma once
 
-#define NR_NAME "Disgaea5-Reforged"
+#define NR_NAME "Disgaea5-OEM-Plus"
 #define NR_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
 #define NR_VERSION_MINOR @PROJECT_VERSION_MINOR@
 #define NR_VERSION_PATCH @PROJECT_VERSION_PATCH@

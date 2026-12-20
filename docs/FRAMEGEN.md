@@ -132,7 +132,7 @@ draws, dispatches or writes data after its first list shows its own frame twice.
 |---|---|---|
 | `[FrameGen] Enable` | 1 | 120 FPS on |
 | `[Hotkeys] FrameGen` | F9 | switch off and on while playing |
-| `[Hotkeys] FrameGenDump` | None | save game frame, in-between frame, next game frame as PNG to `Disgaea5-Reforged\framegen` |
+| `[Hotkeys] FrameGenDump` | None | save game frame, in-between frame, next game frame as PNG to `Disgaea5-OEM-Plus\framegen` |
 | `[FrameGen] MaxFrameLatency` | 1 | frames DXGI may queue while on (0 = the game's) |
 | `[FrameGen] VSync` | 1 | both frames presented with VSync (the clock paces them either way; 0 for tests) |
 | `[FrameGen] DumpAtTick` | 0 | the dump at a given tick, for tests |

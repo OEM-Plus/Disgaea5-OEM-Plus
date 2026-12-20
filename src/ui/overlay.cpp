@@ -116,7 +116,7 @@ void DrawWindow() {
     return;
   }
 
-  ImGui::TextDisabled("Developer overlay (%s). Player settings: Disgaea5-Reforged_config.exe",
+  ImGui::TextDisabled("Developer overlay (%s). Player settings: Disgaea5-OEM-Plus_config.exe",
                       HotkeyName(cfg.hk_developer_overlay).c_str());
   ImGui::Text("Game: %s", Game().build_name);
 

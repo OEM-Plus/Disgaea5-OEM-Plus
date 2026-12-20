@@ -1,5 +1,5 @@
-# Makes the release zip for players: dist\Disgaea5-Reforged-<version>.zip, one folder holding
-#   Disgaea5-Reforged-Setup.exe   the front end (finds the game, 60 or 120 FPS, install / update / uninstall)
+# Makes the release zip for players: dist\Disgaea5-OEM-Plus-<version>.zip, one folder holding
+#   Disgaea5-OEM-Plus-Setup.exe   the front end (finds the game, 60 or 120 FPS, install / update / uninstall)
 #   mod\dxgi.dll                  the mod
 #   README.txt                    from tools\release\README.txt, with the version
 #   THIRD-PARTY-NOTICES.txt       MinHook's and Dear ImGui's licences (both are in the DLL)
@@ -32,22 +32,22 @@ if (-not $SkipDllBuild) {
 $dll = "build\RelWithDebInfo\dxgi.dll"
 if (-not (Test-Path $dll)) { throw "There is no $dll" }
 $info = (Get-Item $dll).VersionInfo
-if ($info.ProductName -ne 'Disgaea5-Reforged') { throw "$dll is not the mod (product '$($info.ProductName)')" }
+if ($info.ProductName -ne 'Disgaea5-OEM-Plus') { throw "$dll is not the mod (product '$($info.ProductName)')" }
 if ($info.ProductVersion -ne $version) { throw "$dll is version $($info.ProductVersion), the project ${version}: build it again" }
 
 cmd /c "tools\setup\build.bat $version"
 if ($LASTEXITCODE) { throw "The setup did not build" }
 
-$name = "Disgaea5-Reforged-$version"
+$name = "Disgaea5-OEM-Plus-$version"
 $stage = Join-Path $repo "dist\$name"
 $zip = Join-Path $repo "dist\$name.zip"
 # (a setup window opened from the folder keeps its exe locked: the folder would be left half deleted)
-$open = @(Get-Process 'Disgaea5-Reforged-Setup' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$stage\*" })
+$open = @(Get-Process 'Disgaea5-OEM-Plus-Setup' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$stage\*" })
 if ($open.Count) { throw "The setup is open from $stage. Close it, then run this again." }
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 if (Test-Path $zip) { Remove-Item $zip -Force }
 New-Item -ItemType Directory "$stage\mod" -Force | Out-Null
-Copy-Item build\Disgaea5-Reforged-Setup.exe $stage
+Copy-Item build\Disgaea5-OEM-Plus-Setup.exe $stage
 Copy-Item $dll "$stage\mod\dxgi.dll"
 
 function Write-Text($path, $text) {   # CRLF, ASCII (Notepad on any Windows)
@@ -56,7 +56,7 @@ function Write-Text($path, $text) {   # CRLF, ASCII (Notepad on any Windows)
 $dllHash = (Get-FileHash $dll -Algorithm SHA256).Hash
 $readme = (Get-Content tools\release\README.txt -Raw).Replace('{VERSION}', $version)
 Write-Text "$stage\README.txt" $readme
-$notices = "Disgaea 5 Reforged uses the following libraries. Their licences require these notices.`n`n" +
+$notices = "Disgaea 5 OEM+ uses the following libraries. Their licences require these notices.`n`n" +
            "=== MinHook (https://github.com/TsudaKageyu/minhook) ===`n`n" + (Get-Content external\minhook\LICENSE.txt -Raw).TrimStart([char]0xFEFF) + "`n`n" +
            "=== Dear ImGui (https://github.com/ocornut/imgui) ===`n`n" + (Get-Content external\imgui\LICENSE.txt -Raw)
 Write-Text "$stage\THIRD-PARTY-NOTICES.txt" $notices

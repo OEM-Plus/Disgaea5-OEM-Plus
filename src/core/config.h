@@ -10,7 +10,7 @@
 
 namespace nr {
 
-// Settings from Disgaea5-Reforged.ini (next to the game exe), edited by the settings app (tools/config). Every
+// Settings from Disgaea5-OEM-Plus.ini (next to the game exe), edited by the settings app (tools/config). Every
 // player-facing key here must also be in tools/config/Settings.cs. Live settings are re-read while the game runs;
 // the rest at game start.
 // The core holds only the mod's own switches and the developer tools. Each module ported to Disgaea 5 (120 FPS,
@@ -62,7 +62,7 @@ struct Config {
   // [Debug]. Diagnostics default to off: the user wants nothing running for nothing (Automata, 2026-12-06).
   bool developer_overlay = false;           // DeveloperOverlay (live): the overlay hotkey works only with this on
   log::Level log_level = log::Level::Info;  // LogLevel (live)
-  bool dump_shaders = false;                // DumpShaders (restart): Disgaea5-Reforged\shaders\<stage>_<hash>.cso
+  bool dump_shaders = false;                // DumpShaders (restart): Disgaea5-OEM-Plus\shaders\<stage>_<hash>.cso
   bool disassemble_shaders = true;          // DisassembleShaders (live): also a .asm listing per dumped shader
   int auto_trace_frame = 0;                 // AutoTraceFrame (restart): also trace this frame number on its own (0 = off)
   int trace_frames = 2;                     // TraceFrames (live): consecutive frames per trace, 1-8
@@ -71,7 +71,7 @@ struct Config {
                                             // 10 s and in the developer overlay; src/render/profiler.h
   bool hitch_log = false;                   // HitchLog (live): a log line for every tick over 25 ms, saying where the
                                             // time went; src/render/hitch.h
-  bool render_target_log = false;           // RenderTargetLog (live): Disgaea5-Reforged\rendertargets.tsv, every
+  bool render_target_log = false;           // RenderTargetLog (live): Disgaea5-OEM-Plus\rendertargets.tsv, every
                                             // render target and large UAV the game creates, with its call site
   int burst_frames = 16;                    // BurstFrames (live): frames saved by one frame burst, 2-64
   int burst_at_frame = 0;                   // BurstAtFrame (ini only): a frame burst at this game frame by itself (tests)
@@ -82,7 +82,7 @@ struct Config {
                                             // and 20 s on (a thread that only reads; it ends itself). 2 = with
                                             // [Mod] Enable=0 too: the game alone, measured the same way
   bool startup_shots = false;               // StartupShots (restart): a small picture of the screen each second of
-                                            // the start, to Disgaea5-Reforged\startup (a test's tool: each costs time)
+                                            // the start, to Disgaea5-OEM-Plus\startup (a test's tool: each costs time)
 };
 
 // Loads the ini, writing a commented default file first if it does not exist.

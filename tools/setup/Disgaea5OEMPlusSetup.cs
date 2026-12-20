@@ -1,14 +1,14 @@
-// Disgaea5-Reforged setup: the front end a release ships with (tools\release\package.ps1 puts it in the zip next to
+// Disgaea5-OEM-Plus setup: the front end a release ships with (tools\release\package.ps1 puts it in the zip next to
 // mod\dxgi.dll). It finds the game (the folder it was extracted into, else through Steam), installs or updates the
 // mod, lets the player choose 60 or 120 FPS and what the game's start skips (the logos with the loading screen, and
 // the opening movie: [Startup] SkipLogos + FastLoading, and SkipMovie), switches the mod off and on again (Disable /
 // Enable: [Mod] Enable in the settings; switched off, the mod's dxgi.dll only passes the game's calls on, so the game
 // runs as it does without the mod) and uninstalls. The game's own files are never touched: the mod is dxgi.dll,
-// Disgaea5-Reforged.ini and the Disgaea5-Reforged folder (its log) in the game folder.
-//   Disgaea5-Reforged-Setup.exe [--game <folder>] [--snapshot <png>] [--refresh <Hz>]
-//   Disgaea5-Reforged-Setup.exe [--game <folder>] (--install [--fps 60|120] [--replace] | --fps 60|120 | --uninstall [--keep-settings])
-//   Disgaea5-Reforged-Setup.exe [--game <folder>] (--disable | --enable)      (also after --install or --fps)
-//   Disgaea5-Reforged-Setup.exe [--game <folder>] [--skip-logos 0|1] [--skip-movie 0|1]      (also with the above)
+// Disgaea5-OEM-Plus.ini and the Disgaea5-OEM-Plus folder (its log) in the game folder.
+//   Disgaea5-OEM-Plus-Setup.exe [--game <folder>] [--snapshot <png>] [--refresh <Hz>]
+//   Disgaea5-OEM-Plus-Setup.exe [--game <folder>] (--install [--fps 60|120] [--replace] | --fps 60|120 | --uninstall [--keep-settings])
+//   Disgaea5-OEM-Plus-Setup.exe [--game <folder>] (--disable | --enable)      (also after --install or --fps)
+//   Disgaea5-OEM-Plus-Setup.exe [--game <folder>] [--skip-logos 0|1] [--skip-movie 0|1]      (also with the above)
 // With an action it works without a window and returns 0 done, 1 failed, 2 the game is running from that folder,
 // 3 another dxgi.dll is there (--replace sets it aside), 4 no game folder or no mod files next to the setup.
 // --snapshot draws the window to a PNG and exits without showing it; --refresh pretends the main display runs at that
@@ -184,14 +184,38 @@ static class GameFolder {
 class ForeignDllException : Exception { }
 
 static class Mod {
-    public const string ProductName = "Disgaea5-Reforged", Dll = "dxgi.dll", Ini = "Disgaea5-Reforged.ini",
-                        Data = "Disgaea5-Reforged", Profiles = "Disgaea5-Reforged_profiles",
-                        Aside = "dxgi.dll.before-Disgaea5-Reforged";
+    public const string ProductName = "Disgaea5-OEM-Plus", Dll = "dxgi.dll", Ini = "Disgaea5-OEM-Plus.ini",
+                        Data = "Disgaea5-OEM-Plus", Profiles = "Disgaea5-OEM-Plus_profiles",
+                        Aside = "dxgi.dll.before-Disgaea5-OEM-Plus";
+    // Up to 0.1.0 the mod was named Disgaea5-Reforged. A dxgi.dll of that name is this mod (an update, not another
+    // mod's file). What it left in the game folder is read and written under its old name for as long as only that
+    // one exists; an install gives it the new names (TakeOver; the mod does the same at its start), and an uninstall
+    // removes both.
+    public const string OldProductName = "Disgaea5-Reforged", OldIni = OldProductName + ".ini", OldData = OldProductName,
+                        OldProfiles = OldProductName + "_profiles", OldAside = "dxgi.dll.before-" + OldProductName;
+
+    static string IniPath(string game) { return Current(game, Ini, OldIni); }
+    public static string AsidePath(string game) { return Current(game, Aside, OldAside); }
+    static string Current(string game, string now, string old) {
+        string a = Path.Combine(game, now), b = Path.Combine(game, old);
+        return !File.Exists(a) && File.Exists(b) ? b : a;
+    }
+    static void TakeOver(string game) {
+        Rename(game, OldIni, Ini); Rename(game, OldData, Data); Rename(game, OldProfiles, Profiles); Rename(game, OldAside, Aside);
+        try { File.Delete(Path.Combine(Path.Combine(game, Data), OldProductName + ".log")); } catch { }   // (the mod writes a new log)
+    }
+    static void Rename(string game, string old, string now) {
+        string a = Path.Combine(game, old), b = Path.Combine(game, now);
+        try {
+            if (File.Exists(b) || Directory.Exists(b)) return;
+            if (File.Exists(a)) File.Move(a, b); else if (Directory.Exists(a)) Directory.Move(a, b);
+        } catch { }   // (in use: the mod tries again at its start)
+    }
 
     // The settings file a player gets (when the game folder has none): 60 or 120 FPS, F9 to switch, and none of the
     // developer keys the mod's own default file binds.
     const string PlayerIni =
-        "; Disgaea 5 Reforged settings\n" +
+        "; Disgaea 5 OEM+ settings\n" +
         "\n" +
         "[Mod]\n" +
         "; 0 = off (from the next launch)\n" +
@@ -225,7 +249,7 @@ static class Mod {
     public static bool HavePayload { get { return File.Exists(Payload); } }
 
     public static bool IsOurs(string dll) {
-        try { return FileVersionInfo.GetVersionInfo(dll).ProductName == ProductName; } catch { return false; }
+        try { string p = FileVersionInfo.GetVersionInfo(dll).ProductName; return p == ProductName || p == OldProductName; } catch { return false; }
     }
     public static string Version(string dll) {
         try { var v = FileVersionInfo.GetVersionInfo(dll).ProductVersion; return string.IsNullOrEmpty(v) ? "?" : v; } catch { return "?"; }
@@ -254,14 +278,14 @@ static class Mod {
     public static bool SkipIntro(string game) { return On(game, "Startup", "SkipLogos") && On(game, "Startup", "FastLoading"); }
     public static bool SkipMovie(string game) { return On(game, "Startup", "SkipMovie"); }
     static bool On(string game, string section, string key) {
-        string ini = Path.Combine(game, Ini);
+        string ini = IniPath(game);
         if (!File.Exists(ini)) return true;
         string v = Native.ReadIni(ini, section, key, "1").ToLowerInvariant();
         return !(v == "0" || v == "false" || v == "off" || v == "no");
     }
     // Switched off, the mod stays installed and does nothing from the game's next start on.
     public static void SetEnabled(string game, bool on) {
-        string ini = Path.Combine(game, Ini);
+        string ini = IniPath(game);
         if (!File.Exists(ini)) File.WriteAllText(ini, PlayerIni.Replace("\n", "\r\n"), Encoding.ASCII);
         Native.WriteIni(ini, "Mod", "Enable", on ? "1" : "0");
     }
@@ -270,7 +294,8 @@ static class Mod {
         string dll = Path.Combine(game, Dll), aside = Path.Combine(game, Aside), fresh = dll + ".new";
         if (File.Exists(dll) && !IsOurs(dll)) {
             if (!setAsideForeign) throw new ForeignDllException();
-            if (File.Exists(aside)) throw new IOException(Aside + " already exists in the game folder. Move it out and try again.");
+            string there = Path.GetFileName(AsidePath(game));
+            if (File.Exists(AsidePath(game))) throw new IOException(there + " already exists in the game folder. Move it out and try again.");
             File.Move(dll, aside);
         }
         File.Copy(Payload, fresh, true);
@@ -280,12 +305,13 @@ static class Mod {
         }
         if (File.Exists(dll)) File.Delete(dll);
         File.Move(fresh, dll);
+        TakeOver(game);
         WriteSettings(game, fps120, skipIntro, skipMovie, true);
     }
 
     // A value that is null is left as the settings file has it.
     public static void WriteSettings(string game, bool? fps120, bool? skipIntro, bool? skipMovie, bool switchModOn) {
-        string ini = Path.Combine(game, Ini);
+        string ini = IniPath(game);
         if (!File.Exists(ini)) File.WriteAllText(ini, PlayerIni.Replace("\n", "\r\n"), Encoding.ASCII);
         if (fps120.HasValue) Native.WriteIni(ini, "FrameGen", "Enable", fps120.Value ? "1" : "0");
         if (skipIntro.HasValue) {
@@ -297,21 +323,29 @@ static class Mod {
     }
 
     public static void Uninstall(string game, bool settingsToo) {
-        string dll = Path.Combine(game, Dll), aside = Path.Combine(game, Aside);
+        string dll = Path.Combine(game, Dll), aside = AsidePath(game);
         if (File.Exists(dll) && IsOurs(dll)) File.Delete(dll);
         if (File.Exists(aside) && !File.Exists(dll)) File.Move(aside, dll);
         if (!settingsToo) return;
-        string ini = Path.Combine(game, Ini), data = Path.Combine(game, Data), prof = Path.Combine(game, Profiles);
-        if (File.Exists(ini)) File.Delete(ini);
+        foreach (string name in new[] { Ini, OldIni }) {
+            string ini = Path.Combine(game, name);
+            if (File.Exists(ini)) File.Delete(ini);
+        }
         // (a setup extracted into a folder of the log folder's own name is running from it: that folder stays)
-        bool mine = (GameFolder.Clean(AppDomain.CurrentDomain.BaseDirectory) + "\\").StartsWith(data + "\\", StringComparison.OrdinalIgnoreCase);
-        if (Directory.Exists(data) && !mine) Directory.Delete(data, true);
-        if (Directory.Exists(prof)) Directory.Delete(prof, true);
+        string me = GameFolder.Clean(AppDomain.CurrentDomain.BaseDirectory) + "\\";
+        foreach (string name in new[] { Data, OldData }) {
+            string data = Path.Combine(game, name);
+            if (Directory.Exists(data) && !me.StartsWith(data + "\\", StringComparison.OrdinalIgnoreCase)) Directory.Delete(data, true);
+        }
+        foreach (string name in new[] { Profiles, OldProfiles }) {
+            string prof = Path.Combine(game, name);
+            if (Directory.Exists(prof)) Directory.Delete(prof, true);
+        }
     }
 }
 
 static class Program {
-    public const string AppName = "Disgaea 5 Reforged Setup";
+    public const string AppName = "Disgaea 5 OEM+ Setup";
     public static int FakeRefresh;
 
     [STAThread]
@@ -413,7 +447,7 @@ class MainForm : Form {
         SuspendLayout();
         var root = new TableLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 1,
                                           Padding = new Padding(S(16), S(12), S(16), S(10)) };
-        root.Controls.Add(new Label { Text = "Disgaea 5 Reforged", AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
+        root.Controls.Add(new Label { Text = "Disgaea 5 OEM+", AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
                                       Margin = new Padding(0, 0, 0, S(2)) });
         root.Controls.Add(Wrap("Fixes the base game's frame pacing and graphical glitches, and its opening movie playing black on some PCs. " +
                                "Adds a 120 FPS mode.", W, SystemColors.GrayText));
@@ -644,8 +678,8 @@ class MainForm : Form {
 
     void Remove() {
         if (GameFolder.Running(game)) { Reload(false); return; }
-        bool putBack = File.Exists(Path.Combine(game, Mod.Aside));
-        string text = "Uninstall Disgaea 5 Reforged?\n\nThis removes dxgi.dll, " + Mod.Ini + " and the " + Mod.Data + " folder from the game folder." +
+        bool putBack = File.Exists(Mod.AsidePath(game));
+        string text = "Uninstall Disgaea 5 OEM+?\n\nThis removes dxgi.dll, " + Mod.Ini + " and the " + Mod.Data + " folder from the game folder." +
                       (putBack ? "\n\nThe previous dxgi.dll will be restored." : "");
         if (MessageBox.Show(this, text, Program.AppName, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         try {

@@ -1,9 +1,9 @@
-// Disgaea5-Reforged settings app: the settings it shows (tab, group, section, key, label, kind, range, live or restart,
+// Disgaea5-OEM-Plus settings app: the settings it shows (tab, group, section, key, label, kind, range, live or restart,
 // description). Copied from NieR:Automata's NieR-Reforged (8e9b89f) with the core's settings only; each module ported
 // to Disgaea 5 adds its own here (and in src\core\config.*), under its tab.
-// Live = the mod re-reads it from Disgaea5-Reforged.ini while the game runs (within a second of saving); restart = read
+// Live = the mod re-reads it from Disgaea5-OEM-Plus.ini while the game runs (within a second of saving); restart = read
 // at game start. "Recommended" values are the ones the mod ships with; "missing" values are what the mod itself assumes
-// when a key is absent (they differ only where noted). The simple app (Disgaea5-Reforged_config_simple.exe) hides the
+// when a key is absent (they differ only where noted). The simple app (Disgaea5-OEM-Plus_config_simple.exe) hides the
 // Advanced tab and the settings marked FullOnly; it still loads, restores and saves them in profiles.
 // Wording: labels and tab names are title-cased. A description is one or two short, plain sentences - what the option
 // does and what it costs, the way a game's own options menu would say it. Details a player cannot act on stay out.
@@ -82,9 +82,9 @@ static class Catalog {
         // ---------- Hotkeys ----------
         const string Capture = "Capture", Dev = "Developer";
         l.Add(In(Capture, Full(H("FrameTrace", "Frame Trace (Diagnostics)", "F11",
-            "Saves a detailed record of one frame to the Disgaea5-Reforged\\traces folder."))));
+            "Saves a detailed record of one frame to the Disgaea5-OEM-Plus\\traces folder."))));
         l.Add(In(Capture, Full(H("FrameBurst", "Frame Burst (Diagnostics)", "None",
-            "Saves the game's next frames, one after another, to the Disgaea5-Reforged\\burst folder: for faults that only show in motion."))));
+            "Saves the game's next frames, one after another, to the Disgaea5-OEM-Plus\\burst folder: for faults that only show in motion."))));
         l.Add(In("120 FPS", H("FrameGen", "120 FPS On/Off", "F9",
             "Switches 120 FPS off and on again while playing, to compare.")));
         l.Add(In(Dev, Full(When(H("DeveloperOverlay", "Developer Overlay", "Home",
@@ -96,7 +96,7 @@ static class Catalog {
         l.Add(In(DG, C(Advanced, "Debug", "LogLevel", "Log Detail", true, "info",
             new[] { "error", "warn", "info", "debug" },
             new[] { "Errors Only", "Warnings and Errors", "Normal", "Detailed (Troubleshooting)" },
-            "How much the mod writes to its log in the Disgaea5-Reforged folder.")));
+            "How much the mod writes to its log in the Disgaea5-OEM-Plus folder.")));
         l.Add(In(DG, B(Advanced, "Debug", "Profiler", "Graphics Card Time per Pass", true, "0",
             "Measures the graphics card's time pass by pass and writes a table to the log every ten seconds. Costs a little while on.")));
         l.Add(In(DG, B(Advanced, "Debug", "HitchLog", "Log Long Frames", true, "0",
@@ -104,7 +104,7 @@ static class Catalog {
         l.Add(In(DV, B(Advanced, "Debug", "DeveloperOverlay", "Developer Overlay", true, "0",
             "Allows the developer overlay in game: frame timing, draw counts, traces. Not needed for playing.")));
         l.Add(In(DV, B(Advanced, "Debug", "DumpShaders", "Save the Game's Shaders", false, "0",
-            "Saves every shader the game uses to the Disgaea5-Reforged\\shaders folder, for modding work.")));
+            "Saves every shader the game uses to the Disgaea5-OEM-Plus\\shaders folder, for modding work.")));
         l.Add(In(DV, When(B(Advanced, "Debug", "DisassembleShaders", "Readable Shader Listings", true, "1",
             "Also saves a readable listing next to each saved shader. Requires Save the Game's Shaders."),
             "Debug.DumpShaders", "1")));
@@ -115,7 +115,7 @@ static class Catalog {
         l.Add(In(DV, B(Advanced, "Debug", "TraceCameraSearch", "Camera Search in Frame Traces", true, "0",
             "Frame traces also search the game's memory for its camera. The game freezes for about 45 seconds each time.")));
         l.Add(In(DV, B(Advanced, "Debug", "RenderTargetLog", "Log the Game's Render Targets", true, "0",
-            "Writes every render target the game creates to rendertargets.tsv in the Disgaea5-Reforged folder.")));
+            "Writes every render target the game creates to rendertargets.tsv in the Disgaea5-OEM-Plus folder.")));
         return l;
     }
 

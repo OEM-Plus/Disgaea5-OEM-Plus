@@ -981,7 +981,7 @@ void WriteCapture() {
     const std::filesystem::path path = dir / name;
 
     std::string header;
-    Appendf(header, "# Disgaea5-Reforged frame trace v3\n# game build: %s\n", Game().build_name);
+    Appendf(header, "# Disgaea5-OEM-Plus frame trace v3\n# game build: %s\n", Game().build_name);
     Appendf(header, "# capture %s, frame %zu of %zu, game frame %llu, swap chain %ux%u %s\n", g_capture_name.c_str(),
             k + 1, g_frames.size(), static_cast<unsigned long long>(f.game_frame), sc.width, sc.height,
             render::FormatName(sc.format));

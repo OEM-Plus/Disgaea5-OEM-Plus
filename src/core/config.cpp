@@ -10,7 +10,7 @@ namespace nr {
 namespace {
 
 constexpr const char* kDefaultIni =
-    "; Disgaea5-Reforged settings. Use Disgaea5-Reforged_config.exe to change them, or edit by hand.\n"
+    "; Disgaea5-OEM-Plus settings. Use Disgaea5-OEM-Plus_config.exe to change them, or edit by hand.\n"
     "; Delete this file to get the defaults back.\n"
     "\n"
     "[Mod]\n"
@@ -23,9 +23,9 @@ constexpr const char* kDefaultIni =
     "DeveloperOverlay=Home\n"
     "; Switches 120 FPS off and on again while playing\n"
     "FrameGen=F9\n"
-    "; Saves a game frame, the in-between frame after it and the next game frame to Disgaea5-Reforged\\framegen\n"
+    "; Saves a game frame, the in-between frame after it and the next game frame to Disgaea5-OEM-Plus\\framegen\n"
     "FrameGenDump=None\n"
-    "; Saves the game's next frames (as many as [Debug] BurstFrames) to Disgaea5-Reforged\\burst\n"
+    "; Saves the game's next frames (as many as [Debug] BurstFrames) to Disgaea5-OEM-Plus\\burst\n"
     "FrameBurst=None\n"
     "\n"
     "[FrameGen]\n"
@@ -54,7 +54,7 @@ constexpr const char* kDefaultIni =
     "DeveloperOverlay=0\n"
     "; error, warn, info or debug\n"
     "LogLevel=info\n"
-    "; Save each shader the game creates to Disgaea5-Reforged\\shaders (and a disassembly with DisassembleShaders=1)\n"
+    "; Save each shader the game creates to Disgaea5-OEM-Plus\\shaders (and a disassembly with DisassembleShaders=1)\n"
     "DumpShaders=0\n"
     "DisassembleShaders=1\n"
     "; Record frame number N automatically (0 = off)\n"
@@ -67,7 +67,7 @@ constexpr const char* kDefaultIni =
     "Profiler=0\n"
     "; A log line for every tick over 25 ms, saying where the time went\n"
     "HitchLog=0\n"
-    "; Disgaea5-Reforged\\rendertargets.tsv: every render target the game creates, with its call site\n"
+    "; Disgaea5-OEM-Plus\\rendertargets.tsv: every render target the game creates, with its call site\n"
     "RenderTargetLog=0\n";
 
 std::string ReadString(const std::filesystem::path& ini, const char* section, const char* key, const char* fallback) {

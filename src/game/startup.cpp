@@ -360,7 +360,7 @@ void InstallSkipMovie() {
 
 // ---- [Debug] StartupShots -------------------------------------------------------------------------------------------
 // A small picture of what the game presents, each second of the start and at every change the watch logs, to
-// Disgaea5-Reforged\startup\+SSS.SS.png: what was on screen in each phase, without anyone having to look.
+// Disgaea5-OEM-Plus\startup\+SSS.SS.png: what was on screen in each phase, without anyone having to look.
 void Shot(IDXGISwapChain* sc, double at) {
   ID3D11Texture2D* bb = nullptr;
   if (FAILED(sc->GetBuffer(0, IID_PPV_ARGS(&bb))) || !bb) return;

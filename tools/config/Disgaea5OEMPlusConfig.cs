@@ -1,14 +1,14 @@
-// Disgaea5-Reforged settings app, next to disgaea5.exe: edits Disgaea5-Reforged.ini with
+// Disgaea5-OEM-Plus settings app, next to disgaea5.exe: edits Disgaea5-OEM-Plus.ini with
 // descriptions, editable hotkeys and named profiles. Copied from NieR:Automata's NieR-Reforged (8e9b89f) without its
 // outfits; that one was a port of uni2mod's settings app (tools\config there).
-// Two builds of this source (tools\config\build.bat): Disgaea5-Reforged_config.exe shows everything;
-// Disgaea5-Reforged_config_simple.exe (compiled with SIMPLE) hides the Advanced tab and the settings marked FullOnly
+// Two builds of this source (tools\config\build.bat): Disgaea5-OEM-Plus_config.exe shows everything;
+// Disgaea5-OEM-Plus_config_simple.exe (compiled with SIMPLE) hides the Advanced tab and the settings marked FullOnly
 // (it still loads, restores and saves them).
 // Writes only the keys that changed, in place (comments and everything else in the file stay as they are). The mod
 // re-reads its live settings while the game runs, so those changes show in game within a second.
 // Every tab scrolls: the mouse wheel scrolls the page under the pointer whatever has the keyboard focus (and never
 // changes a value by accident), Page Up / Page Down and Ctrl+Home / Ctrl+End scroll it from the keyboard.
-//   Disgaea5-Reforged_config[_simple].exe [--ini <path>] [--snapshot <png> <tab index> [--size <w>x<h>] [--wheel <notches>]]
+//   Disgaea5-OEM-Plus_config[_simple].exe [--ini <path>] [--snapshot <png> <tab index> [--size <w>x<h>] [--wheel <notches>]]
 //   (snapshot: render the window to a PNG and exit; --size = the window's size in pixels, --wheel = turn the mouse wheel
 //   that many notches over the page first, negative = down - both for checking the layout and the scrolling)
 // Built with the C# compiler that ships with Windows (C# 5); needs only .NET Framework 4.
@@ -46,7 +46,7 @@ static class Program {
 #else
     public static readonly bool Simple = false;
 #endif
-    public const string AppName = "Disgaea5-Reforged Settings", IniName = "Disgaea5-Reforged.ini";
+    public const string AppName = "Disgaea5-OEM-Plus Settings", IniName = "Disgaea5-OEM-Plus.ini";
     public static readonly string[] GameProcesses = { "disgaea5" };
     public static Size ShotSize = Size.Empty;   // snapshot checks only: the window's size, and wheel notches to turn first
     public static int ShotWheel;
@@ -78,10 +78,10 @@ static class Program {
 }
 
 class MainForm : Form {
-    readonly string ini, gameDir, profDir, shot; readonly int shotTab;   // gameDir: the folder Disgaea5-Reforged.ini is in
+    readonly string ini, gameDir, profDir, shot; readonly int shotTab;   // gameDir: the folder Disgaea5-OEM-Plus.ini is in
     readonly List<Setting> all = Catalog.All();
     readonly Dictionary<string, Setting> byId = new Dictionary<string, Setting>();
-    readonly Dictionary<string, string> saved = new Dictionary<string, string>();   // what Disgaea5-Reforged.ini holds
+    readonly Dictionary<string, string> saved = new Dictionary<string, string>();   // what Disgaea5-OEM-Plus.ini holds
     readonly Dictionary<string, Dictionary<string, string>> presets;
     readonly ToolTip tip = new ToolTip { AutoPopDelay = 20000, InitialDelay = 300 };
     readonly float k;                     // DPI scale
@@ -147,7 +147,7 @@ class MainForm : Form {
     public MainForm(string iniPath, string shotPath, int shotTabIndex) {
         ini = iniPath; shot = shotPath; shotTab = shotTabIndex;
         gameDir = Path.GetDirectoryName(ini);
-        profDir = Path.Combine(gameDir, "Disgaea5-Reforged_profiles");
+        profDir = Path.Combine(gameDir, "Disgaea5-OEM-Plus_profiles");
         using (var g = CreateGraphics()) k = g.DpiX / 96f;
         foreach (var s in all) byId[s.Id] = s;
         presets = Catalog.Presets(all);
@@ -495,7 +495,7 @@ class MainForm : Form {
         if (File.Exists(file) && MessageBox.Show(this, "Replace the profile '" + name + "'?", Program.AppName, MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         try {
             Directory.CreateDirectory(profDir);
-            File.WriteAllText(file, "; Disgaea5-Reforged settings profile (load it in the Disgaea5-Reforged settings app)\r\n", Encoding.ASCII);
+            File.WriteAllText(file, "; Disgaea5-OEM-Plus settings profile (load it in the Disgaea5-OEM-Plus settings app)\r\n", Encoding.ASCII);
             foreach (var s in all) WriteTo(file, s, Get(s));
         } catch (Exception ex) { MessageBox.Show(this, ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         RefreshProfiles(name);

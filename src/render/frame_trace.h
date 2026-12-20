@@ -15,7 +15,7 @@
 // state, input assembler bindings, constant buffer contents (by version), the
 // game's call site of each call and a timestamp. The game's calls to Sleep, QPC
 // and the wait functions are aggregated by call site (frame limiter search).
-// One file per frame: Disgaea5-Reforged\traces\frame_<time>_f<k>.tsv. Format: see
+// One file per frame: Disgaea5-OEM-Plus\traces\frame_<time>_f<k>.tsv. Format: see
 // docs/RENDERER.md, "Trace format".
 namespace nr::trace {
 
