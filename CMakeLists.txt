@@ -76,7 +76,9 @@ target_compile_definitions(disgaea5_reforged PRIVATE
   WIN32_LEAN_AND_MEAN NOMINMAX UNICODE _UNICODE _CRT_SECURE_NO_WARNINGS)
 target_compile_options(disgaea5_reforged PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:/W4 /permissive- /utf-8 /Zc:__cplusplus>)
-target_link_options(disgaea5_reforged PRIVATE /DEBUG:FULL /OPT:REF /OPT:ICF /INCREMENTAL:NO)
+# /PDBALTPATH: the DLL names its symbol file as "dxgi.pdb" alone, not by the full path of the build folder
+# (which would publish the name of the Windows account it was built under).
+target_link_options(disgaea5_reforged PRIVATE /DEBUG:FULL /OPT:REF /OPT:ICF /INCREMENTAL:NO /PDBALTPATH:dxgi.pdb)
 target_link_libraries(disgaea5_reforged PRIVATE minhook imgui d3d11 dxguid mfplat mfreadwrite mfuuid strmiids)
 
 # --- settings app (C# WinForms, built with Windows' own csc) ------------------
