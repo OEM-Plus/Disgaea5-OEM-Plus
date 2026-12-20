@@ -7,7 +7,13 @@
 
 #include <dxgi.h>
 
+#include <cstdint>
+#include <filesystem>
+
 namespace nr::burst {
+
+// A PNG file of 32-bit BGRA pixels (the calling thread has COM initialised).
+bool SavePng(const std::filesystem::path& path, const uint8_t* bgra, UINT w, UINT h, UINT pitch);
 
 // Once per game frame, before the real Present (the back buffer holds the frame).
 void OnGamePresent(IDXGISwapChain* sc);

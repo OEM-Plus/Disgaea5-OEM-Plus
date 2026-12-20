@@ -6,6 +6,7 @@
 
 #include "core/hooks.h"
 #include "core/log.h"
+#include "game/startup.h"
 #include "proxy/dxgi_proxy.h"
 #include "render/d3d11_hooks.h"
 #include "render/movie_play.h"
@@ -45,9 +46,11 @@ void InitCore() {
 
   if (!g_config.enabled) {
     NR_INFO("Mod switched off ([Mod] Enable=0): forwarding dxgi only, nothing hooked.");
+    startup::Init(false);  // ([Debug] StartupLog=2: the game alone is timed; reads only)
     return;
   }
   g_active = hooks::Init();
+  if (g_active) startup::Init(true);
   // The game asks for Media Foundation's functions early in its start: wrapped from the start (no LoadLibrary here).
   if (g_active) movie::Init();
 }
@@ -60,6 +63,11 @@ void ApplyReload() {
   fresh.auto_trace_frame = g_config.auto_trace_frame;
   fresh.d3d_debug_layer = g_config.d3d_debug_layer;
   fresh.fix_stale_vs = g_config.fix_stale_vs;
+  fresh.skip_logos = g_config.skip_logos;
+  fresh.skip_movie = g_config.skip_movie;
+  fresh.fast_loading = g_config.fast_loading;
+  fresh.startup_log = g_config.startup_log;
+  fresh.startup_shots = g_config.startup_shots;
   g_config = fresh;
   log::SetLevel(g_config.log_level);
 }
@@ -101,6 +109,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     DisableThreadLibraryCalls(module);
     // Forwarders must work before anything else can call into this DLL.
     if (!nr::proxy::LoadRealDxgi()) return FALSE;
+    const nr::hooks::Batch batch;  // (the hooks of the mod's start: switched on together, core/hooks.h)
     nr::InitCore();
     // d3d11.dll is a static import of the game, so it is normally mapped by now.
     nr::EnsureLateInit();

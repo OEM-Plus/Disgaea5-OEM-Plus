@@ -52,6 +52,13 @@ struct Config {
   uint64_t fix_stale_vs = 0xfddcd6db78872080ULL;  // StaleTransformsShader (ini only, restart, hex): the 3D vertex
                                                   // shader it watches; 0 = any (fgtest's own)
 
+  // [Startup] (restart): the game's start goes straight to the title screen (src/game/startup.h)
+  bool skip_logos = true;  // SkipLogos: the two company logos are not shown
+  bool skip_movie = true;  // SkipMovie: the opening movie does not play at the start (a play asked for by the game's
+                           // scripts is left alone), nor do the two 4 s waits around it
+  bool fast_loading = true;  // FastLoading: the loading before the logos runs as fast as the files load (the game
+                             // takes up a file a tick at best) and its loading screen is not shown
+
   // [Debug]. Diagnostics default to off: the user wants nothing running for nothing (Automata, 2026-12-06).
   bool developer_overlay = false;           // DeveloperOverlay (live): the overlay hotkey works only with this on
   log::Level log_level = log::Level::Info;  // LogLevel (live)
@@ -71,6 +78,11 @@ struct Config {
   bool stale_transforms_log = false;        // StaleTransformsLog (live): every hologram triangle left behind, logged
                                             // with why the fix did or did not put it right; src/render/stale_fix.h
   bool d3d_debug_layer = false;             // D3DDebugLayer (restart): Direct3D's debug layer
+  int startup_log = 1;                      // StartupLog (restart): the start's times in the log, to the title screen
+                                            // and 20 s on (a thread that only reads; it ends itself). 2 = with
+                                            // [Mod] Enable=0 too: the game alone, measured the same way
+  bool startup_shots = false;               // StartupShots (restart): a small picture of the screen each second of
+                                            // the start, to Disgaea5-Reforged\startup (a test's tool: each costs time)
 };
 
 // Loads the ini, writing a commented default file first if it does not exist.

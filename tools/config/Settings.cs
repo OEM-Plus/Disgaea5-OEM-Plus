@@ -68,6 +68,12 @@ static class Catalog {
         // ---------- Graphics ----------
         l.Add(In("Game Fixes", B(Graphics, "Fixes", "StaleTransforms", "Steady Holograms", true, "1",
             "Stops holographic screens from breaking apart while the camera moves (a glitch of the game itself). Costs almost nothing.")));
+        l.Add(In("Game Start", B(Graphics, "Startup", "SkipLogos", "Skip the Logos", false, "1",
+            "Starts the game without its two company logos.")));
+        l.Add(In("Game Start", B(Graphics, "Startup", "SkipMovie", "Skip the Opening Movie", false, "1",
+            "Starts the game without its opening movie.")));
+        l.Add(In("Game Start", B(Graphics, "Startup", "FastLoading", "Fast Loading at Start", false, "1",
+            "Loads the game's start as fast as your disk allows, without its loading screen.")));
 
         // ---------- 120 FPS ----------
         l.Add(Hot(B(Fps, "FrameGen", "Enable", "120 FPS", true, "1",

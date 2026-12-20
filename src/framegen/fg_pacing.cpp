@@ -35,6 +35,7 @@
 #include "core/log.h"
 #include "framegen/fg_internal.h"
 #include "framegen/ft_schedule.h"
+#include "game/startup.h"
 #include "main.h"
 #include "render/d3d11_hooks.h"
 #include "render/movie_play.h"
@@ -73,6 +74,8 @@ ft::Plan g_plan = ft::MakePlan(60.0, 0.0);  // how the ticks are paced now (Plan
 double g_due = 0;                  // QPC: when this tick's in-between frame goes out (0: no schedule)
 LONGLONG g_game_call = 0;          // QPC: the game's own Present was called
 bool g_paced = false;              // the mod paced the tick during the game's present function
+bool g_hide_tick = false;          // [Startup] FastLoading: this tick's frame is not presented
+bool g_fast_tick = false;          // and it is not paced
 
 ID3D11Texture2D* g_hold = nullptr;  // the game's frame while the in-between frame is presented
 D3D11_TEXTURE2D_DESC g_hold_desc{};
@@ -505,6 +508,19 @@ void PaceBare() {
 
 uint64_t __fastcall Limiter_Hook(void* self, void* a, void* b, void* c) {
   const uint32_t presents = movie::GamePresents();
+  const int loading = self ? startup::Tick() : 0;
+  g_hide_tick = (loading & startup::kHidden) != 0;
+  g_fast_tick = (loading & startup::kFast) != 0;
+  if (g_fast_tick) {
+    // The start-up's loading: neither the game's timer nor the mod's clock holds the tick (and Present_Hook does
+    // not present it). The loader takes up a file a tick at best, so a tick's length is the loading's speed.
+    uint8_t* wait = static_cast<uint8_t*>(self) + kTimerWaitFlag;
+    const uint8_t saved = *wait;
+    *wait = 0;
+    const uint64_t r = o_Limiter(self, a, b, c);
+    *wait = saved;
+    return r;
+  }
   if (!self || !g_pace.load(std::memory_order_relaxed)) {
     const uint64_t r = o_Limiter(self, a, b, c);
     if (movie::GamePresents() == presents) movie::OnTickWithoutPresent();
@@ -560,7 +576,14 @@ void BeforeGamePresent(IDXGISwapChain* sc, UINT* sync_interval, UINT flags) {
   EndTickHistory(tick);
   const bool live = Live();  // as it was for this tick's recordings
   g_game_call = 0;
-  if (live && g.imm && g.device) {
+  if (g_fast_tick) {
+    // [Startup] FastLoading: no wait, no in-between frame; what the tick drew goes to the GPU and is not shown.
+    g_due = 0;
+    if (g.imm) {
+      const ModScope mod;
+      g.imm->Flush();
+    }
+  } else if (live && !g_hide_tick && g.imm && g.device) {
     const ModScope mod;
     ID3D11Texture2D* bb = nullptr;
     if (SUCCEEDED(sc->GetBuffer(0, IID_PPV_ARGS(&bb))) && bb && EnsureHold(bb)) {
@@ -633,6 +656,8 @@ void BeforeGamePresent(IDXGISwapChain* sc, UINT* sync_interval, UINT flags) {
   Decide(sc);
   LogStats();
 }
+
+bool SkipsPresent() { return g_hide_tick; }
 
 void AfterGamePresent(HRESULT hr) {
   if (!g_game_call) return;

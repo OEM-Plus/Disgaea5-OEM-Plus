@@ -29,6 +29,8 @@ bool g_bgra = true;
 wchar_t g_stamp[32] = L"";
 std::atomic<bool> g_writing{false};
 
+}  // namespace
+
 bool SavePng(const std::filesystem::path& path, const uint8_t* bgra, UINT w, UINT h, UINT pitch) {
   IWICImagingFactory* f = nullptr;
   IWICStream* s = nullptr;
@@ -51,6 +53,8 @@ bool SavePng(const std::filesystem::path& path, const uint8_t* bgra, UINT w, UIN
   if (f) f->Release();
   return ok;
 }
+
+namespace {
 
 struct Picture {
   UINT w = 0, h = 0;

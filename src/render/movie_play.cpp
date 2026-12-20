@@ -186,6 +186,7 @@ ULONG STDMETHODCALLTYPE ControlRelease_Hook(IMediaControl* control) {
 void WatchGraph(IUnknown* graph) {
   static std::once_flag once;
   std::call_once(once, [graph] {
+    const hooks::Batch batch;
     IGraphBuilder* builder = nullptr;
     IMediaControl* control = nullptr;
     bool ok = SUCCEEDED(graph->QueryInterface(IID_PPV_ARGS(&builder))) &&
@@ -629,6 +630,7 @@ void Init() {
     const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(exe + reinterpret_cast<const IMAGE_DOS_HEADER*>(exe)->e_lfanew);
     g_exe_lo = reinterpret_cast<uintptr_t>(exe);
     g_exe_hi = g_exe_lo + nt->OptionalHeader.SizeOfImage;
+    const hooks::Batch batch;
     HMODULE k32 = GetModuleHandleW(L"kernel32.dll");
     void* gpa = k32 ? reinterpret_cast<void*>(GetProcAddress(k32, "GetProcAddress")) : nullptr;
     if (!gpa || !hooks::Install(gpa, &GetProcAddress_Hook, &o_GetProcAddress, "GetProcAddress")) {

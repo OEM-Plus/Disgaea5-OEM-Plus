@@ -96,6 +96,9 @@ void OnResizeBegin();
 // The game's present + frame limiter (disgaea5.exe 0x1408867d0): its 60 Hz timer wait is skipped while the mod
 // paces the ticks itself.
 void InstallLimiterHook();
+// [Startup] FastLoading: this tick's frame is not to be presented (game/startup.h decides, once a tick, in the
+// game's present function; it also says whether the tick is paced).
+bool SkipsPresent();
 // One line for the log / overlay.
 void Status(char* out, size_t size);
 

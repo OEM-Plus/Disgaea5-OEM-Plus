@@ -15,6 +15,7 @@
 #include "core/log.h"
 #include "core/ptr_table.h"
 #include "framegen/framegen.h"
+#include "game/startup.h"
 #include "main.h"
 #include "render/dxgi_format.h"
 #include "render/dxgi_hooks.h"
@@ -83,6 +84,7 @@ HRESULT WINAPI D3D11CreateDeviceAndSwapChain_Hook(IDXGIAdapter* adapter, D3D_DRI
   NR_INFO("D3D11CreateDeviceAndSwapChain(driver %d, flags 0x%X, %u levels) -> 0x%08X, device %p", driver_type,
           flags, level_count, static_cast<unsigned>(hr), device ? static_cast<void*>(*device) : nullptr);
   if (SUCCEEDED(hr) && device && *device) {
+    const hooks::Batch batch;  // (the device's hooks and the swap chain's: switched on together)
     OnDeviceCreated(*device);
     if (swapchain && *swapchain) OnSwapChainCreated(*swapchain, *device);
   }
@@ -1087,11 +1089,36 @@ int ScanContext(ID3D11DeviceContext* ctx, const char* who) {
   return added;
 }
 
-// ---- device: deferred contexts ------------------------------------------------
-// A deferred context the game creates is remembered (its calls are the game's) and, the first time, its functions
-// are hooked.
+// The function bodies a deferred context has, hooked before the game makes its first one. Disgaea 5 makes its
+// ~190 deferred contexts as the title screen first draws; hooking their ~90 bodies there stopped the game's threads
+// for 2.3 s with the title on screen (2026-12-18). A deferred context of the mod's own has the same bodies: it is
+// made, scanned and let go at device creation, and again whenever d3d11 gives the immediate context other bodies
+// (multithread protection, at the first frame), where a stop does not show.
+void ScanDeferredBodies(ID3D11Device* device) {
+  ID3D11DeviceContext* d = nullptr;
+  {
+    const ModScope mod;  // (not one of the game's: OnDeferredCreated passes it)
+    if (FAILED(device->CreateDeferredContext(0, &d)) || !d) return;
+  }
+  const int n = ScanContext(d, "deferred, ahead of the game's");
+  d->Release();
+  if (n) NR_INFO("Deferred contexts: %d function bodies hooked ahead of the game's first one", n);
+}
 
-void OnDeferredCreated(const char* how, UINT flags, HRESULT hr, ID3D11DeviceContext* ctx, void* ret) {
+// ---- device: deferred contexts ------------------------------------------------
+// A deferred context the game creates is remembered (its calls are the game's) and its functions are hooked, if any
+// is not yet (ScanDeferredBodies has hooked them ahead).
+
+double MsSince(const LARGE_INTEGER& t0) {
+  LARGE_INTEGER t1, f;
+  QueryPerformanceCounter(&t1);
+  QueryPerformanceFrequency(&f);
+  return (t1.QuadPart - t0.QuadPart) * 1000.0 / f.QuadPart;
+}
+
+void OnDeferredCreated(const char* how, UINT flags, HRESULT hr, ID3D11DeviceContext* ctx, void* ret,
+                       const LARGE_INTEGER& asked) {
+  const double create_ms = MsSince(asked);
   if (FAILED(hr) || !ctx) {
     NR_WARN("%s(flags 0x%X) failed: 0x%08X (from exe+0x%llX)", how, flags, static_cast<unsigned>(hr), ExeOffset(ret));
     return;
@@ -1103,15 +1130,31 @@ void OnDeferredCreated(const char* how, UINT flags, HRESULT hr, ID3D11DeviceCont
     NR_INFO("%s(flags 0x%X): the game's deferred context #%u, %p, thread %lu (from exe+0x%llX)", how, flags, n,
             static_cast<void*>(ctx), GetCurrentThreadId(), ExeOffset(ret));
   }
-  ScanContext(ctx, "deferred");
+  LARGE_INTEGER t0;
+  QueryPerformanceCounter(&t0);
+  {
+    const hooks::Batch batch;
+    if (const int added = ScanContext(ctx, "deferred")) {
+      NR_INFO("The game's deferred context #%u: %d function bodies not hooked ahead, hooked now", n, added);
+    }
+  }
+  const double hook_ms = MsSince(t0);
   fg::OnGameDeferred(ctx);
+  const double mod_ms = MsSince(t0);
+  // (The title screen's first frame makes all of them: anything slow here is a stall with the title on screen.)
+  if (create_ms + mod_ms >= 5.0) {
+    NR_INFO("The game's deferred context #%u took %.1f ms to create and the mod %.1f ms more (%.1f ms its hooks, "
+            "%.1f ms its twin context)", n, create_ms, mod_ms, hook_ms, mod_ms - hook_ms);
+  }
 }
 
 using CreateDeferredContext_t = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, UINT, ID3D11DeviceContext**);
 CreateDeferredContext_t o_CreateDeferredContext = nullptr;
 HRESULT STDMETHODCALLTYPE CreateDeferredContext_Hook(ID3D11Device* self, UINT flags, ID3D11DeviceContext** out) {
+  LARGE_INTEGER asked;
+  QueryPerformanceCounter(&asked);
   const HRESULT hr = o_CreateDeferredContext(self, flags, out);
-  OnDeferredCreated("CreateDeferredContext", flags, hr, out ? *out : nullptr, _ReturnAddress());
+  OnDeferredCreated("CreateDeferredContext", flags, hr, out ? *out : nullptr, _ReturnAddress(), asked);
   return hr;
 }
 
@@ -1121,11 +1164,13 @@ struct CreateDeferredN {
   using Fn = HRESULT(STDMETHODCALLTYPE*)(ID3D11Device*, UINT, ID3D11DeviceContext**);
   static inline Fn original = nullptr;
   static HRESULT STDMETHODCALLTYPE Hook(ID3D11Device* self, UINT flags, ID3D11DeviceContext** out) {
+    LARGE_INTEGER asked;
+    QueryPerformanceCounter(&asked);
     const HRESULT hr = original(self, flags, out);
     static constexpr const char* kName = Slot == vt::ID3D11Device1::CreateDeferredContext1   ? "CreateDeferredContext1"
                                          : Slot == vt::ID3D11Device2::CreateDeferredContext2 ? "CreateDeferredContext2"
                                                                                               : "CreateDeferredContext3";
-    OnDeferredCreated(kName, flags, hr, out ? *out : nullptr, _ReturnAddress());
+    OnDeferredCreated(kName, flags, hr, out ? *out : nullptr, _ReturnAddress(), asked);
     return hr;
   }
 };
@@ -1143,6 +1188,7 @@ void HookCreateDeferredN(ID3D11Device* device, const char* name) {
 bool InstallD3D11CreateHooks() {
   HMODULE d3d11 = GetModuleHandleW(L"d3d11.dll");
   if (!d3d11) return false;
+  const hooks::Batch batch;
   void* create = reinterpret_cast<void*>(GetProcAddress(d3d11, "D3D11CreateDevice"));
   void* create_sc = reinterpret_cast<void*>(GetProcAddress(d3d11, "D3D11CreateDeviceAndSwapChain"));
   const bool ok = hooks::Install(create, &D3D11CreateDevice_Hook, &o_D3D11CreateDevice, "D3D11CreateDevice") &&
@@ -1160,6 +1206,8 @@ void OnDeviceCreated(ID3D11Device* device) {
             device->GetFeatureLevel(), device->GetCreationFlags());
   }
 
+  // Every hook of device creation is switched on in one go (core/hooks.h: one by one they held the start for 2.6 s).
+  const hooks::Batch batch;
   hitch::Init();  // (the hitch recorder: D3DCompile is timed)
 
   namespace v = vt::ID3D11Device;
@@ -1189,6 +1237,7 @@ void OnDeviceCreated(ID3D11Device* device) {
     ScanContext(ctx, "immediate");
     ctx->Release();
   }
+  ScanDeferredBodies(device);
   if (!g_device) SetGameDevice(device);
 }
 
@@ -1203,9 +1252,11 @@ void ScanGameContexts() {
     }
     return on ? "on" : "off";
   };
+  const hooks::Batch batch;
   if (const int n = ScanContext(g_context, "immediate")) {
     NR_INFO("Immediate context: %d new function bodies hooked (multithread protection %s, frame %llu)", n,
             protection(), static_cast<unsigned long long>(stats::Get().frame_index));
+    if (g_device) ScanDeferredBodies(g_device);  // (the deferred contexts' bodies may have changed with them)
   }
   for (const auto& slot : g_deferred_scan) {
     ID3D11DeviceContext* d = slot.load(std::memory_order_relaxed);
@@ -1228,6 +1279,7 @@ void SetGameDevice(ID3D11Device* device) {
   fg::OnDevice(device, ctx);
   fg::InstallLimiterHook();
   sortfix::Install();  // ([Fixes] TranslucentSort: the game's sort keys for see-through triangles)
+  startup::Install();  // ([Startup]: no logos, no opening movie)
   ID3D11Multithread* mt = nullptr;
   BOOL protected_mt = FALSE;
   if (ctx && SUCCEEDED(ctx->QueryInterface(IID_PPV_ARGS(&mt)))) {

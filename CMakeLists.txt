@@ -51,6 +51,7 @@ add_library(disgaea5_reforged SHARED
   src/framegen/fg_mirror.cpp
   src/framegen/fg_pacing.cpp
   src/framegen/fg_reflect.cpp
+  src/game/startup.cpp
   src/proxy/dxgi_proxy.cpp
   src/proxy/dxgi_forward.asm
   src/proxy/dxgi.def

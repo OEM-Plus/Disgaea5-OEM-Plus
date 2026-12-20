@@ -9,6 +9,7 @@
 #include "core/log.h"
 #include "core/timing_hooks.h"
 #include "framegen/framegen.h"
+#include "game/startup.h"
 #include "main.h"
 #include "render/burst.h"
 #include "render/d3d11_hooks.h"
@@ -83,6 +84,7 @@ void OnGamePresent(IDXGISwapChain* sc, UINT sync_interval, UINT flags) {
   fix::OnGamePresent();    // (the next tick's lists start; [Fixes] StaleTransforms)
   burst::OnGamePresent(sc);  // ([Hotkeys] FrameBurst: this frame is one of a burst being saved)
   sortfix::OnGamePresent();  // ([Fixes] TranslucentSort)
+  startup::OnGamePresent(sc);  // ([Debug] StartupShots)
 
   const auto& st = stats::Get();
   if (st.frame_index == 1) {
@@ -118,7 +120,8 @@ HRESULT STDMETHODCALLTYPE Present_Hook(IDXGISwapChain* sc, UINT sync_interval, U
     movie::OnGamePresent(sc);
     fg::BeforeGamePresent(sc, &sync_interval, flags);  // 120 FPS: the in-between frame goes first
   }
-  const HRESULT hr = o_Present(sc, sync_interval, flags);
+  const bool hidden = game && fg::SkipsPresent();  // ([Startup] FastLoading: black once, then nothing)
+  const HRESULT hr = hidden && !startup::HiddenPresent(sc) ? S_OK : o_Present(sc, hidden ? 0 : sync_interval, flags);
   if (game) {
     fg::AfterGamePresent(hr);
     prof::CountPresent();
@@ -136,7 +139,10 @@ HRESULT STDMETHODCALLTYPE Present1_Hook(IDXGISwapChain1* sc, UINT sync_interval,
     movie::OnGamePresent(sc);
     fg::BeforeGamePresent(sc, &sync_interval, flags);
   }
-  const HRESULT hr = o_Present1(sc, sync_interval, flags, params);
+  const bool hidden = game && fg::SkipsPresent();
+  const HRESULT hr = hidden && !startup::HiddenPresent(sc)
+                         ? S_OK
+                         : o_Present1(sc, hidden ? 0 : sync_interval, flags, params);
   if (game) {
     fg::AfterGamePresent(hr);
     prof::CountPresent();
@@ -182,6 +188,7 @@ HRESULT STDMETHODCALLTYPE CreateSwapChainForHwnd_Hook(IDXGIFactory2* self, IUnkn
 }  // namespace
 
 void OnFactoryCreated(IUnknown* factory) {
+  const hooks::Batch batch;
   IDXGIFactory* f = nullptr;
   if (SUCCEEDED(factory->QueryInterface(IID_PPV_ARGS(&f)))) {
     hooks::InstallVtable(f, vt::IDXGIFactory::CreateSwapChain, &CreateSwapChain_Hook, &o_CreateSwapChain,
@@ -197,6 +204,7 @@ void OnFactoryCreated(IUnknown* factory) {
 }
 
 void OnSwapChainCreated(IDXGISwapChain* sc, IUnknown* device) {
+  const hooks::Batch batch;
   hooks::InstallVtable(sc, vt::IDXGISwapChain::Present, &Present_Hook, &o_Present, "IDXGISwapChain::Present");
   hooks::InstallVtable(sc, vt::IDXGISwapChain::ResizeBuffers, &ResizeBuffers_Hook, &o_ResizeBuffers,
                        "IDXGISwapChain::ResizeBuffers");

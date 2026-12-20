@@ -1,9 +1,14 @@
 // Disgaea5-Reforged setup: the front end a release ships with (tools\release\package.ps1 puts it in the zip next to
-// mod\dxgi.dll). It finds the game through Steam, installs or updates the mod, lets the player choose 60 or 120 FPS
-// and uninstalls. The game's own files are never touched: the mod is dxgi.dll, Disgaea5-Reforged.ini and the
-// Disgaea5-Reforged folder (its log) in the game folder.
+// mod\dxgi.dll). It finds the game (the folder it was extracted into, else through Steam), installs or updates the
+// mod, lets the player choose 60 or 120 FPS and what the game's start skips (the logos with the loading screen, and
+// the opening movie: [Startup] SkipLogos + FastLoading, and SkipMovie), switches the mod off and on again (Disable /
+// Enable: [Mod] Enable in the settings; switched off, the mod's dxgi.dll only passes the game's calls on, so the game
+// runs as it does without the mod) and uninstalls. The game's own files are never touched: the mod is dxgi.dll,
+// Disgaea5-Reforged.ini and the Disgaea5-Reforged folder (its log) in the game folder.
 //   Disgaea5-Reforged-Setup.exe [--game <folder>] [--snapshot <png>] [--refresh <Hz>]
 //   Disgaea5-Reforged-Setup.exe [--game <folder>] (--install [--fps 60|120] [--replace] | --fps 60|120 | --uninstall [--keep-settings])
+//   Disgaea5-Reforged-Setup.exe [--game <folder>] (--disable | --enable)      (also after --install or --fps)
+//   Disgaea5-Reforged-Setup.exe [--game <folder>] [--skip-logos 0|1] [--skip-movie 0|1]      (also with the above)
 // With an action it works without a window and returns 0 done, 1 failed, 2 the game is running from that folder,
 // 3 another dxgi.dll is there (--replace sets it aside), 4 no game folder or no mod files next to the setup.
 // --snapshot draws the window to a PNG and exits without showing it; --refresh pretends the main display runs at that
@@ -96,8 +101,13 @@ static class GameFolder {
         try { return !string.IsNullOrEmpty(d) && File.Exists(Path.Combine(d, Exe)); } catch { return false; }
     }
 
-    // The game's folder through Steam: its uninstall entry, then every Steam library's manifest of app 803600.
+    // The game's folder: the one this setup was extracted into (its own folder or one of the three above it), else
+    // through Steam: its uninstall entry, then every Steam library's manifest of app 803600.
     public static string Find() {
+        try {
+            var d = new DirectoryInfo(AppDomain.CurrentDomain.BaseDirectory);
+            for (int i = 0; i < 4 && d != null; i++, d = d.Parent) if (IsGame(d.FullName)) return Clean(d.FullName);
+        } catch { }
         foreach (var key in new[] { @"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 803600",
                                     @"HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 803600" }) {
             string d = Reg(key, "InstallLocation");
@@ -191,6 +201,15 @@ static class Mod {
         "; 1 = 120 FPS, 0 = 60 FPS\n" +
         "Enable=1\n" +
         "\n" +
+        "[Startup]\n" +
+        "; 1 = skipped at the game's start, 0 = shown\n" +
+        "; The company logos\n" +
+        "SkipLogos=1\n" +
+        "; The loading screen\n" +
+        "FastLoading=1\n" +
+        "; The opening movie\n" +
+        "SkipMovie=1\n" +
+        "\n" +
         "[Hotkeys]\n" +
         "; F1-F24, A-Z, 0-9, Num0-Num9, Home, End, Insert, PageUp..., optionally with Ctrl+, Alt+ or Shift+. None = no key.\n" +
         "; Switch between 60 and 120 FPS\n" +
@@ -227,14 +246,27 @@ static class Mod {
     public static bool Installed(State s) { return s == State.Ours || s == State.OursOther; }
 
     // The frame rate the settings ask for (the mod's own default, 120, when there is no settings file).
-    public static bool Fps120(string game) {
+    public static bool Fps120(string game) { return On(game, "FrameGen", "Enable"); }
+    // Whether the mod is switched on ([Mod] Enable; on when there is no settings file).
+    public static bool Enabled(string game) { return On(game, "Mod", "Enable"); }
+    // What the game's start skips (the mod's own defaults: everything). The logos and the loading screen are one
+    // choice to a player and two keys to the mod: skipped only when both are.
+    public static bool SkipIntro(string game) { return On(game, "Startup", "SkipLogos") && On(game, "Startup", "FastLoading"); }
+    public static bool SkipMovie(string game) { return On(game, "Startup", "SkipMovie"); }
+    static bool On(string game, string section, string key) {
         string ini = Path.Combine(game, Ini);
         if (!File.Exists(ini)) return true;
-        string v = Native.ReadIni(ini, "FrameGen", "Enable", "1").ToLowerInvariant();
+        string v = Native.ReadIni(ini, section, key, "1").ToLowerInvariant();
         return !(v == "0" || v == "false" || v == "off" || v == "no");
     }
+    // Switched off, the mod stays installed and does nothing from the game's next start on.
+    public static void SetEnabled(string game, bool on) {
+        string ini = Path.Combine(game, Ini);
+        if (!File.Exists(ini)) File.WriteAllText(ini, PlayerIni.Replace("\n", "\r\n"), Encoding.ASCII);
+        Native.WriteIni(ini, "Mod", "Enable", on ? "1" : "0");
+    }
 
-    public static void Install(string game, bool fps120, bool setAsideForeign) {
+    public static void Install(string game, bool fps120, bool? skipIntro, bool? skipMovie, bool setAsideForeign) {
         string dll = Path.Combine(game, Dll), aside = Path.Combine(game, Aside), fresh = dll + ".new";
         if (File.Exists(dll) && !IsOurs(dll)) {
             if (!setAsideForeign) throw new ForeignDllException();
@@ -248,13 +280,19 @@ static class Mod {
         }
         if (File.Exists(dll)) File.Delete(dll);
         File.Move(fresh, dll);
-        WriteSettings(game, fps120, true);
+        WriteSettings(game, fps120, skipIntro, skipMovie, true);
     }
 
-    public static void WriteSettings(string game, bool fps120, bool switchModOn) {
+    // A value that is null is left as the settings file has it.
+    public static void WriteSettings(string game, bool? fps120, bool? skipIntro, bool? skipMovie, bool switchModOn) {
         string ini = Path.Combine(game, Ini);
         if (!File.Exists(ini)) File.WriteAllText(ini, PlayerIni.Replace("\n", "\r\n"), Encoding.ASCII);
-        Native.WriteIni(ini, "FrameGen", "Enable", fps120 ? "1" : "0");
+        if (fps120.HasValue) Native.WriteIni(ini, "FrameGen", "Enable", fps120.Value ? "1" : "0");
+        if (skipIntro.HasValue) {
+            Native.WriteIni(ini, "Startup", "SkipLogos", skipIntro.Value ? "1" : "0");
+            Native.WriteIni(ini, "Startup", "FastLoading", skipIntro.Value ? "1" : "0");
+        }
+        if (skipMovie.HasValue) Native.WriteIni(ini, "Startup", "SkipMovie", skipMovie.Value ? "1" : "0");
         if (switchModOn) Native.WriteIni(ini, "Mod", "Enable", "1");
     }
 
@@ -265,7 +303,9 @@ static class Mod {
         if (!settingsToo) return;
         string ini = Path.Combine(game, Ini), data = Path.Combine(game, Data), prof = Path.Combine(game, Profiles);
         if (File.Exists(ini)) File.Delete(ini);
-        if (Directory.Exists(data)) Directory.Delete(data, true);
+        // (a setup extracted into a folder of the log folder's own name is running from it: that folder stays)
+        bool mine = (GameFolder.Clean(AppDomain.CurrentDomain.BaseDirectory) + "\\").StartsWith(data + "\\", StringComparison.OrdinalIgnoreCase);
+        if (Directory.Exists(data) && !mine) Directory.Delete(data, true);
         if (Directory.Exists(prof)) Directory.Delete(prof, true);
     }
 }
@@ -278,6 +318,8 @@ static class Program {
     static int Main(string[] args) {
         string game = null, shot = null, fps = null;
         bool install = false, uninstall = false, replace = false, keep = false;
+        bool? modOn = null, intro = null, movie = null;
+        bool bad = false;
         for (int i = 0; i < args.Length; i++) {
             string a = args[i];
             if (a == "--game" && i + 1 < args.Length) game = args[++i];
@@ -288,10 +330,16 @@ static class Program {
             else if (a == "--uninstall") uninstall = true;
             else if (a == "--replace") replace = true;
             else if (a == "--keep-settings") keep = true;
+            else if (a == "--enable") modOn = true;
+            else if (a == "--disable") modOn = false;
+            else if (a == "--skip-logos" && i + 1 < args.Length) { string v = args[++i]; intro = v == "1"; bad |= v != "0" && v != "1"; }
+            else if (a == "--skip-movie" && i + 1 < args.Length) { string v = args[++i]; movie = v == "1"; bad |= v != "0" && v != "1"; }
         }
+        if (bad) return 1;
         if (game != null) { try { game = GameFolder.Clean(game); } catch { } }
         else game = GameFolder.Find();
-        if (install || uninstall || fps != null) return Headless(game, install, uninstall, fps, replace, keep);
+        if (install || uninstall || fps != null || modOn.HasValue || intro.HasValue || movie.HasValue)
+            return Headless(game, install, uninstall, fps, replace, keep, modOn, intro, movie);
 
         try { Native.SetProcessDPIAware(); } catch { }
         Application.EnableVisualStyles();
@@ -302,19 +350,25 @@ static class Program {
         return 0;
     }
 
-    static int Headless(string game, bool install, bool uninstall, string fps, bool replace, bool keep) {
+    static int Headless(string game, bool install, bool uninstall, string fps, bool replace, bool keep, bool? modOn,
+                        bool? intro, bool? movie) {
         if (fps != null && fps != "60" && fps != "120") return 1;
         if (!GameFolder.IsGame(game)) return 4;
         try {
             if (install) {
                 if (!Mod.HavePayload) return 4;
                 if (GameFolder.Running(game)) return 2;
-                Mod.Install(game, fps == null ? Mod.Fps120(game) : fps == "120", replace);
+                Mod.Install(game, fps == null ? Mod.Fps120(game) : fps == "120", intro, movie, replace);
             } else if (uninstall) {
                 if (GameFolder.Running(game)) return 2;
                 Mod.Uninstall(game, !keep);
-            } else {
-                Mod.WriteSettings(game, fps == "120", false);
+                return 0;
+            } else if (fps != null || intro.HasValue || movie.HasValue) {
+                Mod.WriteSettings(game, fps == null ? (bool?)null : fps == "120", intro, movie, false);
+            }
+            if (modOn.HasValue) {
+                if (!Mod.Installed(Mod.Check(game))) return 1;
+                Mod.SetEnabled(game, modOn.Value);
             }
             return 0;
         } catch (ForeignDllException) { return 3; }
@@ -328,9 +382,10 @@ class MainForm : Form {
     TextBox folderBox;
     Label folderNote, displayNote, status, versionLabel;
     RadioButton r60, r120;
-    Button primary, remove;
+    CheckBox cIntro, cMovie;
+    Button primary, toggle, remove;
     readonly Timer timer = new Timer { Interval = 1500 };
-    bool running, savedFps120;
+    bool running, savedFps120, savedIntro, savedMovie, enabled;
     Mod.State state;
     static readonly Color Good = Color.FromArgb(30, 130, 60), Warn = Color.FromArgb(190, 110, 0), Bad = Color.Firebrick;
 
@@ -360,7 +415,8 @@ class MainForm : Form {
                                           Padding = new Padding(S(16), S(12), S(16), S(10)) };
         root.Controls.Add(new Label { Text = "Disgaea 5 Reforged", AutoSize = true, Font = new Font("Segoe UI", 15f, FontStyle.Bold),
                                       Margin = new Padding(0, 0, 0, S(2)) });
-        root.Controls.Add(Wrap("Fixes the base game's frame pacing and graphical glitches, and adds a 120 FPS mode.", W, SystemColors.GrayText));
+        root.Controls.Add(Wrap("Fixes the base game's frame pacing and graphical glitches, and its opening movie playing black on some PCs. " +
+                               "Adds a 120 FPS mode.", W, SystemColors.GrayText));
 
         var gt = Group(root, "Game Folder", W);
         var row = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0) };
@@ -384,6 +440,14 @@ class MainForm : Form {
         r60.CheckedChanged += delegate { UpdateButtons(); };
         r120.CheckedChanged += delegate { UpdateButtons(); };
 
+        var st = Group(root, "Game Start", W);
+        cIntro = Check("Skip the logos and loading screen");
+        cMovie = Check("Skip the opening movie");
+        st.Controls.Add(cIntro);
+        st.Controls.Add(cMovie);
+        cIntro.CheckedChanged += delegate { UpdateButtons(); };
+        cMovie.CheckedChanged += delegate { UpdateButtons(); };
+
         status = Wrap("", W, SystemColors.ControlText);
         status.Margin = new Padding(0, S(12), 0, S(8));
         status.MinimumSize = new Size(0, S(34));
@@ -396,8 +460,10 @@ class MainForm : Form {
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(0), Anchor = AnchorStyles.Right };
         primary = Btn("Install", delegate { Primary(); });
         primary.Font = new Font(Font, FontStyle.Bold);
+        toggle = Btn("Disable", delegate { Toggle(); });
         remove = Btn("Uninstall", delegate { Remove(); });
         buttons.Controls.Add(primary);
+        buttons.Controls.Add(toggle);
         buttons.Controls.Add(remove);
         buttons.Controls.Add(Btn("Close", delegate { Close(); }));
         bar.Controls.Add(versionLabel, 0, 0);
@@ -424,6 +490,9 @@ class MainForm : Form {
     RadioButton Radio(string text) {
         return new RadioButton { Text = text, AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(0, S(6), 0, 0) };
     }
+    CheckBox Check(string text) {
+        return new CheckBox { Text = text, AutoSize = true, Margin = new Padding(0, S(6), 0, 0) };
+    }
     Button Btn(string text, EventHandler click) {
         var b = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, MinimumSize = new Size(S(84), 0),
                              Padding = new Padding(S(6), S(2), S(6), S(2)), Margin = new Padding(S(4), S(2), 0, S(2)) };
@@ -446,6 +515,9 @@ class MainForm : Form {
         }
         state = found ? Mod.Check(game) : Mod.State.None;
         savedFps120 = found && Mod.Installed(state) && Mod.Fps120(game);
+        enabled = !(found && Mod.Installed(state)) || Mod.Enabled(game);
+        savedIntro = !found || Mod.SkipIntro(game);
+        savedMovie = !found || Mod.SkipMovie(game);
 
         int main = Displays.Primary(), best = Displays.Best();
         if (main <= 0) Note(displayNote, "", SystemColors.GrayText);
@@ -455,6 +527,8 @@ class MainForm : Form {
             bool want120 = Mod.Installed(state) ? savedFps120 : (best >= Displays.Min120 || best <= 0);
             r120.Checked = want120;
             r60.Checked = !want120;
+            cIntro.Checked = savedIntro;
+            cMovie.Checked = savedMovie;
         }
         versionLabel.Text = Mod.HavePayload ? "Version " + Mod.Version(Mod.Payload) : "";
         UpdateButtons();
@@ -468,18 +542,24 @@ class MainForm : Form {
         primary.Text = "Install";
         primary.Enabled = false;
         remove.Enabled = found && Mod.Installed(state) && !running;
+        toggle.Text = enabled ? "Disable" : "Enable";
+        toggle.Enabled = found && Mod.Installed(state);
+        r60.Enabled = r120.Enabled = cIntro.Enabled = cMovie.Enabled = enabled;   // (the mod's: nothing to choose while it is off)
+        bool startChanged = cIntro.Checked != savedIntro || cMovie.Checked != savedMovie;
+        bool changed = want120 != savedFps120 || startChanged;
+        string save = startChanged ? " Click Save to apply." : " Click Save to switch to " + fpsWant + ".";
         if (!found) {
             msg = "Select the game folder.";
         } else if (state == Mod.State.Ours) {
             primary.Text = "Save";
-            primary.Enabled = want120 != savedFps120;
-            msg = "Installed (" + fpsNow + ")." + (primary.Enabled ? " Click Save to switch to " + fpsWant + "."
-                                                                   : running ? " Close the game to uninstall." : "");
+            primary.Enabled = enabled && changed;
+            msg = !enabled ? Disabled
+                           : "Installed (" + fpsNow + ")." + (primary.Enabled ? save : running ? " Close the game to uninstall." : "");
         } else if (!Mod.HavePayload) {
             msg = "mod\\dxgi.dll is missing. Extract the whole zip and run the setup from there.";
             if (state == Mod.State.OursOther) {
                 primary.Text = "Save";
-                primary.Enabled = want120 != savedFps120;
+                primary.Enabled = enabled && changed;
             }
         } else if (state == Mod.State.OursOther) {
             primary.Text = "Update";
@@ -499,6 +579,7 @@ class MainForm : Form {
         status.Text = msg;
     }
 
+    const string Disabled = "Disabled. The game runs without the mod.";
     void Note(Label l, string text, Color c) { l.Text = text; l.ForeColor = c; l.Visible = text.Length > 0; }
     void Say(string text, Color c) { status.Text = text; status.ForeColor = c; }
 
@@ -515,9 +596,12 @@ class MainForm : Form {
     void Primary() {
         bool want120 = r120.Checked;
         string fps = want120 ? "120 FPS" : "60 FPS";
+        // (a start choice the player did not touch is not written: a settings file edited by hand keeps its values)
+        bool? intro = cIntro.Checked != savedIntro ? cIntro.Checked : (bool?)null;
+        bool? movie = cMovie.Checked != savedMovie ? cMovie.Checked : (bool?)null;
         try {
-            if (Mod.Installed(state) && (state == Mod.State.Ours || !Mod.HavePayload)) {   // only the frame rate
-                Mod.WriteSettings(game, want120, false);
+            if (Mod.Installed(state) && (state == Mod.State.Ours || !Mod.HavePayload)) {   // only the settings
+                Mod.WriteSettings(game, want120, intro, movie, false);
                 Reload(false);
                 Say("Saved (" + fps + ").", Good);
                 return;
@@ -531,9 +615,25 @@ class MainForm : Form {
                 aside = true;
             }
             bool update = state == Mod.State.OursOther;
-            Mod.Install(game, want120, aside);
+            Mod.Install(game, want120, intro, movie, aside);
             Reload(false);
             Say((update ? "Updated" : "Installed") + " (" + fps + "). Launch the game from Steam.", Good);
+        } catch (UnauthorizedAccessException) {
+            AskElevated();
+        } catch (Exception ex) {
+            MessageBox.Show(this, ex.Message, Program.AppName, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            Reload(false);
+        }
+    }
+
+    // Disable / Enable: the mod stays installed; only its switch in the settings changes.
+    void Toggle() {
+        bool on = !enabled;
+        try {
+            Mod.SetEnabled(game, on);
+            Reload(true);
+            string next = running ? " Restart the game to apply." : "";
+            Say((on ? "Enabled (" + (savedFps120 ? "120 FPS" : "60 FPS") + ")." : Disabled) + next, Good);
         } catch (UnauthorizedAccessException) {
             AskElevated();
         } catch (Exception ex) {

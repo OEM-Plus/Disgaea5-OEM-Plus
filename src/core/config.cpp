@@ -41,6 +41,14 @@ constexpr const char* kDefaultIni =
     "; wrong across its threads: displays cut in two, glasses changing colour while the camera moves)\n"
     "OwnConstants=1\n"
     "\n"
+    "[Startup]\n"
+    "; The game starts without its two company logos\n"
+    "SkipLogos=1\n"
+    "; The game starts without its opening movie\n"
+    "SkipMovie=1\n"
+    "; The loading at the game's start takes as long as the files take, without its loading screen\n"
+    "FastLoading=1\n"
+    "\n"
     "[Debug]\n"
     "; The developer overlay (its hotkey does nothing while this is 0)\n"
     "DeveloperOverlay=0\n"
@@ -165,6 +173,11 @@ Config LoadConfig(const std::filesystem::path& ini) {
   c.burst_at_frame = ReadInt(ini, "Debug", "BurstAtFrame", d.burst_at_frame);
   c.stale_transforms_log = ReadBool(ini, "Debug", "StaleTransformsLog", d.stale_transforms_log);
   c.d3d_debug_layer = ReadBool(ini, "Debug", "D3DDebugLayer", d.d3d_debug_layer);
+  c.skip_logos = ReadBool(ini, "Startup", "SkipLogos", d.skip_logos);
+  c.skip_movie = ReadBool(ini, "Startup", "SkipMovie", d.skip_movie);
+  c.fast_loading = ReadBool(ini, "Startup", "FastLoading", d.fast_loading);
+  c.startup_log = ReadInt(ini, "Debug", "StartupLog", d.startup_log);
+  c.startup_shots = ReadBool(ini, "Debug", "StartupShots", d.startup_shots);
   return c;
 }
 
