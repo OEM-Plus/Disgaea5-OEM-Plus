@@ -23,11 +23,6 @@ To keep the logos and loading screen, or the opening movie, untick them in the s
 To play without the mod, run the setup and click Disable. Enable switches it back on.
 
 
-Updating from 0.1.0
--------------------
-Version 0.1.0 was named Disgaea 5 Reforged. Run the new setup and click Update. Your settings are kept; the settings
-file and the log folder in the game folder get the new name. The old extracted folder can be deleted.
-
 
 Uninstall
 ---------
